@@ -1,4 +1,4 @@
-// Browser QA uses synthetic answers only. Keeps the demo trip for manual review.
+// Browser QA uses only [test] trips; run cleanup:test-data after review.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -18,7 +18,7 @@ try{
  const orgContext=await context();const org=await orgContext.newPage();watch(org);
  await org.goto(base,{waitUntil:'networkidle'});assert((await org.locator('h1').innerText()).includes('Plan the trip.'));
  await mobile(org,'landing');await screenshot(org,'landing');await org.getByRole('link',{name:'Start a trip'}).click();await org.waitForURL('**/new');
- await mobile(org,'new');await org.getByLabel('Trip name',{exact:true}).fill('Kaafila · four-friend demo');
+ await mobile(org,'new');await org.getByLabel('Trip name',{exact:true}).fill('[test] Kaafila · four-friend demo');
  await org.getByLabel('Your name',{exact:true}).fill('Me');await org.getByLabel('Friend 1',{exact:true}).fill('Friend One');await org.getByLabel('Friend 2',{exact:true}).fill('Friend Two');
  await org.getByRole('button',{name:'+ Add a friend',exact:true}).click();await org.getByLabel('Friend 3',{exact:true}).fill('Friend Three');await screenshot(org,'new');
  await clickWait(org,'Create trip');await org.waitForURL('**/o/*',{timeout:30000});
@@ -44,7 +44,7 @@ try{
   if(i===0){const outsider=await orgContext.newPage();await outsider.goto(invite);await outsider.getByRole('button',{name:'Me',exact:true}).click();await outsider.waitForURL('**/j/*?claimed=1');assert(!(await outsider.content()).includes('45123'));await outsider.close();checks++;}
  }
  await org.bringToFront();await org.reload({waitUntil:'networkidle'});await org.getByText('4 of 4 confirmed',{exact:true}).waitFor({timeout:16000});
- const reveal=org.getByRole('button',{name:'Reveal the plan to the group',exact:true});assert(await reveal.isDisabled());assert.equal(await reveal.getAttribute('title'),'Coming next');
+ const reveal=org.getByRole('button',{name:'Reveal the plan to the group',exact:true});assert(await reveal.isEnabled());
  await mobile(org,'ready board');await screenshot(org,'board-ready');
  const html=await org.content();for(const amount of amounts){assert(!html.includes(String(amount)),'Ceiling leaked in organiser HTML');assert(!html.includes(new Intl.NumberFormat('en-IN').format(amount)),'Formatted ceiling leaked');}
  for(const privateText of ['Synthetic note','Synthetic private day','ceiling_inr','deal_breakers'])assert(!html.includes(privateText),`Private field leaked: ${privateText}`);

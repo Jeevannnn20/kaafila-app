@@ -1,115 +1,109 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kaafila MVP
 
-## Getting Started
+Kaafila collects each traveller’s budget and deal-breakers privately, reads the answer back for confirmation, and reveals a shared plan only after every active member confirms. The organiser sees names and progress, never budgets or preferences. The published group page shows the unattributed minimum ceiling and up to three fitting sample options. Each traveller sees only their own ceiling, share and spare.
 
-First, run the development server:
+## Setup
 
-```bash
+Use Node.js 22.18+ and npm. The app uses Next.js App Router, TypeScript, Tailwind and Supabase Postgres.
+
+```sh
+npm ci
+cp .env.example .env.local # new checkouts only; preserve existing credentials
+npm run check:supabase
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Never commit `.env.local` or paste server keys into chat.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase Secret key (`sb_secret_…`) or legacy service-role key. Never prefix with `NEXT_PUBLIC_`. |
+| `NEXT_PUBLIC_APP_URL` | Canonical app origin; localhost in development, production URL on Vercel |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Optional analytics; leave empty to disable |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+All Supabase clients live in `src/lib/server` and import `server-only`. Browser components use Server Actions only. Every table has RLS enabled, no browser-role policies, and no anon/authenticated table or RPC privileges. Only the server service role accesses data.
 
-## Learn More
+## Database and sample options
 
-To learn more about Next.js, take a look at the following resources:
+```sh
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push --linked
+npm run seed:options
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The project ref is the hostname part before `.supabase.co`. Apply every migration in `supabase/migrations` in order; do not edit applied migrations. `001_init.sql` creates the five tables, audit restrictions, state guards and transactional command RPC. Later migrations add version-bound confirmation, private-link claiming and the atomic shared plan projection.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The seed upserts six Goa and six Da Nang options with fixed IDs. Notes explicitly mark them as sample data; prices are illustrative, not live offers. `checked_on` uses today in Asia/Kolkata.
 
-## Deploy on Vercel
+## Screens and privacy
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Route | Access and contents |
+|---|---|
+| `/` | Shared landing |
+| `/new` | Create a trip with at least three different names |
+| `/o/[organiser_token]` | Organiser bearer link: names/statuses, counts, invite and reveal controls only |
+| `/j/[invite_code]` | Shared name picker; never embeds member tokens |
+| `/g/[invite_code]` | Shared progress before publication; unattributed group ceiling and fitting options after publication |
+| `/m/[member_token]` | Private bearer link: own intake, read-back, confirmation and published share/spare |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Shared surfaces are cream; private surfaces are maroon with an “only you” pill. Fonts and tokens come from `design/` (Great Rewiring kit).
 
-## Kaafila local setup
+Reveal rechecks readiness inside the database transaction; hiding/disabling a button is not the security boundary. All active members must confirm and meet `min_responders`. The plan uses the minimum ceiling, excludes every member’s blocked tags, and sorts fitting options by price descending. Only the published group projection exposes the unattributed minimum; no shared projection contains attributed inputs, private notes or blocked-tag lists. The organiser never receives any monetary aggregate.
 
-The scaffold uses the Next.js App Router, TypeScript, Tailwind and ESLint. Phase 2 includes the landing page, trip setup, organiser board, invite picker and private intake/read-back screens.
+A read-back confirmation includes its version. Stale confirmations fail. Editing an answer reopens the trip, removes the public plan, and requires explicit reconfirmation and another reveal. A type-only `publish` audit event distinguishes “Plan updating” from initial intake. Events enforce an empty payload in SQL, so amounts and preferences cannot be recorded in payloads. Successful commands are audited; failed transactions roll back.
 
-Use Node.js 22.18 or newer for the TypeScript connection-check script (verified with Node.js 26).
+Private spare equals that member’s ceiling minus the highest-ranked fitting option price. When no option fits, share falls back to the group maximum and is labelled an estimate. A share exceeding the member’s ceiling throws. Plans are computed from current option data, not booked or stored as immutable snapshots.
 
-1. Install dependencies with `npm ci`.
-2. For a new checkout, copy `.env.example` to `.env.local` and fill the Supabase Project URL, server key and local app URL. Existing local credentials must not be overwritten.
-3. Keep the server key in `SUPABASE_SERVICE_ROLE_KEY`. This accepts a new Supabase Secret key or a legacy service_role key. Never prefix this variable with `NEXT_PUBLIC_`, import it into client code, or commit it.
-4. Run `npm run check:supabase`. The read-only probe accepts the expected missing-table response; it creates no tables and writes no data.
-5. Run `npm run dev` and open the local URL printed by Next.js.
+The first name selection claims the private URL and sets an HttpOnly, SameSite cookie. A different invite holder cannot reissue a claimed link. Keep the original private URL secret; it remains a bearer credential. All pages send `Referrer-Policy: no-referrer`.
 
-Other checks: `npm run lint` and `npx tsc --noEmit`.
+Optional PostHog sends only `trip_created`, `invite_copied`, `member_opened`, `deferral_shown` and `member_confirmed`. Autocapture, pageviews and session replay are disabled. Event properties are allowlisted; amounts, preferences, names, notes, URLs and tokens are not sent.
 
-The Great Rewiring kit is in `design/`, including fonts, assets, `tokens.css` and `DESIGN-SYSTEM.md`.
-
-Supabase CLI configuration is committed under `supabase/`. For a new checkout, run `npx supabase login`, then `npx supabase link --project-ref YOUR_PROJECT_REF`. The ref is the Project URL hostname before `.supabase.co`. Login credentials and local link metadata stay outside source control.
-
-Vercel import is pending Monday. The current npm audit reports five high-severity advisories in the ESLint dependency chain; no forced downgrade has been applied.
-
-
-## Foundation phase
-
-Migration: `supabase/migrations/001_init.sql`. It creates `trips`, `members`, `private_inputs`, `options` and `events`. Every table has RLS enabled, with no anon/authenticated policies and no browser-role table or RPC privileges. Only the server service role accesses the data.
-
-`src/lib/server/data.ts` exports `createTrip`, `joinByInvite`, `getMemberByToken`, `submitPrivate`, `confirmPrivate`, `editPrivate`, `getOrganiserStatus`, `computePlan`, `getPrivateView` and `publish`. All modules in `src/lib/server/` import `server-only`. CLI scripts use the `react-server` Node condition; browser imports remain blocked by Next.js.
-
-- `createTrip` accepts `{name, destination?, dates?: {start_date?, end_date?}, memberNames}`. Dates use YYYY-MM-DD. It returns `trip_id`, `organiser_link` and `invite_link`. Every token uses 24 random bytes, encoded as base64url.
-- Trip creation returns `/o/` organiser and `/j/` invite links. Invite lookup returns names/statuses and never includes member tokens in the shared page.
-- `submitPrivate` and `editPrivate` replace the private answer. Edits require a positive amount and invalidate confirmation. Versions increment on replacement; raw private inputs never go into events.
-- `getOrganiserStatus` returns names/statuses and counts only. It never returns budgets, deal-breakers, ideal days, private input versions or member tokens.
-- `computePlanPure` in `src/lib/server/plan.ts` has no IO. The `computePlan` loader audits the snapshot read, then requires all non-dropped members confirmed and the minimum responder count. It filters by destination, price and all deal-breaker tags and ranks prices descending (ties by option ID).
-- `group_max_inr` is a sensitive internal aggregate: never forward it directly to an organiser/group UI. No shared endpoint returns this raw aggregate.
-- `getPrivateView` accepts only that member's token and returns their own ceiling, share and spare. Share uses the highest-ranked fitting option, or the group maximum if there are no options. No persisted plan/booking is added; this phase computes against current option data.
-- `publish` rechecks readiness inside the database transaction. No private data is stored on `trips`.
-- SQL guards mirror the explicit transitions in `src/lib/server/state.ts`. State-changing commands lock the trip before editing members/private inputs. All successful public data operations write a type-only audit row with an empty payload. The database rejects any nonempty event payload. Failed SQL transactions roll back their writes; pure helpers have no audit side effects.
-
-Checks and sample data:
+## Tests and cleanup
 
 ```sh
 npm test
 npm run lint
 npx tsc --noEmit
 npm run build
-npm run seed:options
 npm run check:foundation
+# With npm run dev running:
+npm run test:ui
+npm run cleanup:test-data
 ```
 
-`seed:options` upserts six Goa and six Da Nang options using fixed sample IDs so reruns do not duplicate them. The notes explicitly label these as illustrative sample data, not live prices or availability. `checked_on` is the current date in Asia/Kolkata.
+Vitest executes the actual migrations in embedded Postgres and checks RLS, state guards, version confirmation, plan filtering, public projections, audit payloads and spare arithmetic. It does not touch remote data.
 
-`check:foundation` exercises the live RPC path using only a newly created synthetic trip, then deletes that exact trip and its temporary audit records. It never prints private answers or tokens. Vitest separately runs the actual migration in embedded Postgres and checks privacy, RLS, plan filters, deferral, reconfirmation, readiness, publication and audit payloads without touching remote data.
+Playwright creates a `[test]` four-member trip, confirms every answer, reveals the plan, checks organiser/group/private HTML for leaks, verifies clipboard/share links, and tests editing/reconfirmation. It also checks 390px layouts, focusable controls and minimum 48px tap targets. Chrome on macOS is used when available; otherwise run `npx playwright install chromium` or set `CHROME_PATH`. `BASE_URL` and `QA_OUTPUT_DIR` override the origin/artifact directory. Screenshots and test URLs stay in a temporary directory.
 
+All remote test/preview trips must start with `[test]`. Cleanup deletes only that prefix and cascades to its members, inputs and events. It never deletes options or untagged user trips. `check:foundation` deletes only its own exact test trip in a finally block.
 
-## Phase 2 screens
+## Deployment
 
-| Route | Audience | Behaviour |
-|---|---|---|
-| `/` | Shared | Landing and start-trip link |
-| `/new` | Shared | Trip setup; at least three different names, including the organiser |
-| `/o/[organiser_token]` | Organiser | Trip/invite metadata, names/statuses and confirmation counts only; refreshes every ten seconds |
-| `/j/[invite_code]` | Shared invite | Name selection through a Server Action; no member tokens embedded in the page |
-| `/m/[member_token]` | Private | Own intake, read-back, explicit confirmation and own confirmed status |
+Link to the intended Vercel team/project, confirm the resolved project, and configure Production and Preview environment variables securely. Keep the server key sensitive. Set `NEXT_PUBLIC_APP_URL` to the production domain and redeploy after changing it. Never upload `.env.local` as a public asset or put server keys in client code.
 
-The server layer lives in `src/lib/server`. Client components import only Server Action proxies and type-only DTOs; they never construct or import a Supabase client. The private screens use maroon with cream text and an “only you” pill. Shared screens use cream with maroon text. Reckless and Ivar Text load locally from the supplied design kit using `@font-face`; styling imports `design/tokens.css`.
+```sh
+npx vercel link --yes --project kaafila-app --scope YOUR_TEAM
+npx vercel project inspect --non-interactive
+npx vercel --prod
+```
 
-A read-back confirmation carries its input version. The RPC rejects stale confirmations atomically. Closing the deferral panel without a valid number records DEFERRED; it never counts as confirmation. “Anything else?” is appended to `ideal_day` as `Also: …`. Only the six specified option tags are accepted by the intake action.
+Smoke-test landing, create a `[test]` trip and open its invite:
 
-The invite/name picker is self-selection, not identity verification. To protect existing private answers, the first selection claims that member link, records a type-only audit event and sets an HttpOnly, SameSite browser cookie. A different invite holder cannot reissue a claimed token or open an existing answer through the name picker. The original private URL remains a bearer credential and works in another browser; keep it private. Invite-only first selection is intended for the requested friend-group flow, not verified identity onboarding.
+```sh
+node --env-file=.env.local scripts/qa/production-smoke.mjs
+npm run cleanup:test-data
+```
 
-All pages suppress referrers, including token-bearing paths. Analytics is off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Its only events are `trip_created`, `invite_copied`, `member_opened`, `deferral_shown` and `member_confirmed`. Autocapture, pageviews, session replay, surveys and feature flags are disabled. The before-send hook drops unapproved events and strips URL/referrer/form properties. No budgets, deal-breakers, notes, trip/member tokens or names are sent.
+`BASE_URL` overrides the production origin. The smoke test checks live invite URLs and scans public JavaScript for the configured server key without printing it.
 
-The READY reveal button is deliberately disabled with “Coming next”; Phase 2 never publishes a plan.
+## Known limitations
 
-### Browser QA
-
-Run `npm run dev`, then `npm run test:ui`. The script uses 390 × 844 browser contexts, creates a synthetic four-member demo and leaves it for manual testing. It exercises creation, invite/name selection, private intake, deferral, read-back, edit/reconfirm, automatic status refresh, clipboard/share controls, READY reveal state and invalid links. It checks the organiser HTML for every synthetic ceiling and private preference, verifies claimed links cannot be reissued, and checks 48px controls and horizontal overflow. Output URLs and screenshots are written to a temporary QA directory, not committed.
-
-Playwright uses installed Google Chrome on macOS. Otherwise install its browser with `npx playwright install chromium`, or set `CHROME_PATH`. `BASE_URL` and `QA_OUTPUT_DIR` can override the local URL and artifact directory. No real traveller data is needed.
+- No automated WhatsApp nudges; copy/share controls open WhatsApp or the clipboard.
+- Join is self-selection and lets someone pick an unclaimed name. It is not identity verification.
+- Typed input only: no voice or AI yet.
+- Option prices are sample data, without live availability or bookings.
+- No payments, persistent chosen-plan snapshot or booking checkout.
+- Organiser/group/confirmed-member views refresh every ten seconds.
+- The existing npm audit reports five high-severity advisories in the ESLint dependency chain. A forced downgrade has not been applied.

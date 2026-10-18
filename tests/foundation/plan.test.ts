@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computePlanPure, NotReady } from '../../src/lib/server/plan.ts';
+import { createDataLayer } from '../../src/lib/server/data.ts';
+import { computePlanPure, NotReady, privateViewPure } from '../../src/lib/server/plan.ts';
 import { assertMemberTransition, assertTripTransition, IllegalTransition } from '../../src/lib/server/state.ts';
 import type { MemberStatus, Option, PlanSnapshot } from '../../src/lib/server/types.ts';
 const option = (id: string, price: number, tags: string[] = [], destination = 'Goa'): Option => ({
@@ -47,4 +48,19 @@ it('has explicit member and trip transitions; edits require new confirmation', (
   expect(() => assertTripTransition('INTAKE', 'PUBLISHED')).toThrow(IllegalTransition);
   expect(() => assertTripTransition('READY', 'PUBLISHED')).not.toThrow();
   expect(() => assertTripTransition('PUBLISHED', 'INTAKE')).not.toThrow();
+});
+
+it('calculates private spare and refuses a share over that member’s ceiling', () => {
+  expect(privateViewPure(55000, 40000)).toEqual({ my_ceiling: 55000, my_share: 40000, my_spare: 15000 });
+  expect(privateViewPure(40000, 40000).my_spare).toBe(0);
+  expect(() => privateViewPure(40000, 40001)).toThrow('InvalidShare');
+  expect(() => privateViewPure(40000, -1)).toThrow('InvalidShare');
+});
+
+it('getPrivateView rejects an impossible share and recomputes spare at the server boundary', async () => {
+  let share = 40001;
+  const api = createDataLayer({ async call<T>() { return { my_ceiling: 40000, my_share: share, my_spare: -999 } as T; } }, 'http://localhost:3000');
+  await expect(api.getPrivateView('synthetic-member')).rejects.toThrow('InvalidShare');
+  share = 28000;
+  expect(await api.getPrivateView('synthetic-member')).toEqual({ my_ceiling: 40000, my_share: 28000, my_spare: 12000 });
 });

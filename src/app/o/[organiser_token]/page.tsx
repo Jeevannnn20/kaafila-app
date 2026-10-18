@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { Shell } from '@/components/shell';
 import { AutoRefresh, CopyButton } from '@/components/board-controls';
 import { InvalidLink, organiserScreen } from '@/lib/server/screens';
+import { RevealButton } from '@/components/reveal-button';
 import { statusLabels } from '@/lib/shared/intake';
 async function Board({ params }: { params: Promise<{ organiser_token: string }> }) {
   await connection(); const { organiser_token } = await params;
@@ -15,7 +16,8 @@ async function Board({ params }: { params: Promise<{ organiser_token: string }> 
     <section className="members-section" aria-labelledby="people-title"><div className="section-heading"><h2 id="people-title">Your people</h2><span className="counter" aria-live="polite" aria-atomic="true">{trip.counts.confirmed} of {trip.counts.active} confirmed</span></div>
       <ul className="member-list">{trip.members.map((member, index) => <li key={index}><div><span className="member-name">{member.display_name}</span><span role="status" aria-live="polite" aria-atomic="true" className={`status-chip status-${member.status.toLowerCase()}`}>{statusLabels[member.status]}</span></div><CopyButton text={`Hey ${member.display_name}, just need your private answer for ${trip.name} — only Kaafila sees it: ${trip.inviteURL}`}>Copy nudge</CopyButton></li>)}</ul><AutoRefresh/>
     </section>
-    {trip.status === 'READY' && <section className="ready-section" aria-live="polite"><p className="eyebrow">Everyone’s in</p><h2>Ready for the good part.</h2><span className="disabled-tip" tabIndex={0} aria-describedby="reveal-tip"><button className="button" disabled title="Coming next">Reveal the plan to the group</button><span className="tooltip" id="reveal-tip" role="tooltip">Coming next</span></span><p className="helper">Plan reveal is coming next.</p></section>}
+    {trip.status === 'PUBLISHED' ? <section className="ready-section" aria-labelledby="group-title"><p className="eyebrow">The plan is ready</p><h2 id="group-title">One link for the group.</h2><label htmlFor="group-link">Group plan link</label><input className="invite-input" id="group-link" readOnly value={trip.groupURL}/><div className="button-row"><CopyButton text={trip.groupURL}>Copy group link</CopyButton><a className="button outline compact" href={`https://wa.me/?text=${encodeURIComponent(`The plan for ${trip.name} is ready — ${trip.groupURL}`)}`} target="_blank" rel="noreferrer">Share plan on WhatsApp <span aria-hidden="true">↗</span></a><a className="button outline compact" href={new URL(trip.groupURL).pathname}>View group plan</a></div></section> :
+      <section className="ready-section" aria-live="polite"><p className="eyebrow">{trip.status === 'READY' ? 'Everyone’s in' : 'One answer at a time'}</p><h2>{trip.status === 'READY' ? 'Ready for the good part.' : 'The plan starts with everyone.'}</h2><RevealButton token={organiser_token} ready={trip.status === 'READY'}/></section>}
     <p className="board-privacy">Names and progress, never anyone’s budget or preferences.</p>
   </Shell>;
 }

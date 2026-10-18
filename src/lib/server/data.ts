@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { computePlanPure } from './plan.ts';
+import { computePlanPure, privateViewPure } from './plan.ts';
 import { createCommandStore } from './supabase.ts';
 import type { CommandStore, MemberRecord, MemberSummary, OrganiserStatus, PlanSnapshot, PrivateInput, PrivateView } from './types.ts';
 
@@ -70,7 +70,8 @@ export function createDataLayer(store: CommandStore, appURL: string) {
       return computePlanPure(snapshot);
     },
     async getPrivateView(memberToken: string) {
-      return store.call<PrivateView>('getPrivateView', { member_token: requiredText(memberToken) });
+      const view = await store.call<PrivateView>('getPrivateView', { member_token: requiredText(memberToken) });
+      return privateViewPure(view.my_ceiling, view.my_share);
     },
     async publish(organiserToken: string) {
       return store.call<{ status: 'PUBLISHED' }>('publish', { organiser_token: requiredText(organiserToken) });

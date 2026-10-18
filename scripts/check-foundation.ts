@@ -9,7 +9,7 @@ const client = createServerClient();
 const api = createDataLayer(createCommandStore(), process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000');
 let tripID: string | undefined;
 try {
-  const trip = await api.createTrip({ name: 'Synthetic foundation smoke test', destination: 'Goa', memberNames: ['Synthetic One', 'Synthetic Two', 'Synthetic Three'] });
+  const trip = await api.createTrip({ name: '[test] Synthetic foundation smoke test', destination: 'Goa', memberNames: ['Synthetic One', 'Synthetic Two', 'Synthetic Three'] });
   tripID = trip.trip_id;
   const organiser = new URL(trip.organiser_link).pathname.split('/').pop()!;
   const invite = new URL(trip.invite_link).pathname.split('/').pop()!;

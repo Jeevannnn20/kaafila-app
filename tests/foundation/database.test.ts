@@ -150,3 +150,31 @@ it('does not reissue a claimed member token to another holder of the group invit
   const another = await trip();
   await expect(store.call('claimMember', { invite_code: another.invite, member_id: member.id })).rejects.toThrow('NotFound');
 });
+
+it('projects only an unattributed published aggregate, hides it during intake and after edits', async () => {
+  const t = await trip();
+  const group = () => store.call<Record<string, unknown>>('getGroupPlan', { invite_code: t.invite });
+  expect(await group()).toMatchObject({ status: 'INTAKE', confirmed: 0, total: 3, previously_published: false });
+  expect(await group()).not.toHaveProperty('group_max_inr');
+  await expect(api.publish(t.organiser)).rejects.toThrow('NotReady');
+  for (const [i, m] of t.members.entries()) {
+    await api.submitPrivate(m.member_token, privateInput(45123 + i * 10000));
+    await api.confirmPrivate(m.member_token);
+  }
+  expect(await group()).not.toHaveProperty('group_max_inr');
+  await db.exec("insert into public.options(destination,title,per_person_inr,tags,checked_on) values ('Goa','Allowed',28000,'{hotel}',current_date),('Goa','Blocked',44000,'{dorm}',current_date)");
+  await api.publish(t.organiser);
+  const published = await group();
+  expect(published.group_max_inr).toBe(45123);
+  expect(published.options).toEqual([expect.objectContaining({ title: 'Allowed', per_person_inr: 28000 })]);
+  const json = JSON.stringify(published);
+  for (const value of ['55123', '65123', 'ceiling_inr', 'deal_breakers', 'display_name', 'member_token', 'Quiet beach', 'Blocked']) expect(json).not.toContain(value);
+  await api.editPrivate(t.members[0].member_token, privateInput(35123));
+  expect(await group()).toMatchObject({ status: 'INTAKE', confirmed: 2, previously_published: true });
+  expect(await group()).not.toHaveProperty('group_max_inr');
+  await api.confirmPrivate(t.members[0].member_token);
+  expect(await group()).toMatchObject({ status: 'READY', previously_published: true });
+  expect(await group()).not.toHaveProperty('options');
+  await api.publish(t.organiser);
+  expect((await group()).group_max_inr).toBe(35123);
+});

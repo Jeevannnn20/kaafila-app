@@ -17,8 +17,14 @@ export interface PlanSnapshot {
   members: { status: MemberStatus; ceiling_inr: number | null; deal_breakers: string[] }[];
   options: Option[];
 }
-// This internal aggregate includes the lowest ceiling. Never pass it directly
-// to an organiser/group component or serialize it into a shared endpoint.
+// Only the published group projection may expose the unattributed minimum.
+// Never serialize the internal snapshot or per-member inputs to shared screens.
 export interface Plan { group_max_inr: number; options: Option[] }
 export interface PrivateView { my_ceiling: number; my_share: number; my_spare: number }
 export interface CommandStore { call<T>(action: string, args: Record<string, unknown>): Promise<T> }
+
+export interface GroupPlan {
+  name: string; status: TripStatus; confirmed: number; total: number; previously_published: boolean;
+  group_max_inr?: number;
+  options?: Pick<Option, 'id' | 'title' | 'per_person_inr' | 'tags' | 'checked_on'>[];
+}

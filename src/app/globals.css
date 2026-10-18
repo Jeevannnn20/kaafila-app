@@ -15,3 +15,7 @@ h1,h2,p{overflow-wrap:anywhere}.link-notice{padding:18px 0;border-top:1px solid 
 
 /* Headings receive programmatic reading focus; controls retain their visible rings. */
 h1[tabindex="-1"]:focus{outline:none}
+
+/* Plan reveal keeps the shared projection visually separate from private answers. */
+.group-maximum{font-size:1.4rem;line-height:1.5;margin:32px 0 12px}.group-maximum strong{display:block;font-weight:700;font-variant-numeric:tabular-nums}
+.option-list{display:grid;gap:24px;margin:40px 0}.option-card{border-top:1px solid currentColor;padding:24px 0}.option-card h2{margin:0 0 12px}.option-price{font-size:1.35rem;font-variant-numeric:tabular-nums}.option-price span{font-size:1rem}.plan-tags{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:20px 0}.plan-tags li{border:1px solid currentColor;padding:6px 10px;font-size:.85rem;border-radius:2px}.private-plan{border-block:1px solid rgba(249,239,217,.3);margin:24px 0;padding:24px 0}.plan-notice{margin:32px 0;line-height:1.6}.ready-section .invite-input{margin-top:8px}

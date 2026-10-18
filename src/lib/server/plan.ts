@@ -18,3 +18,11 @@ export function computePlanPure({ trip, members, options }: PlanSnapshot): Plan 
   ).sort((a, b) => b.per_person_inr - a.per_person_inr || a.id.localeCompare(b.id));
   return { group_max_inr: groupMax, options: fitting };
 }
+
+// Recompute spare rather than trusting a provider/database's arithmetic.
+export function privateViewPure(ceiling: number, share: number) {
+  if (!Number.isSafeInteger(ceiling) || !Number.isSafeInteger(share) || ceiling <= 0 || share <= 0 || share > ceiling) {
+    throw new Error('InvalidShare');
+  }
+  return { my_ceiling: ceiling, my_share: share, my_spare: ceiling - share };
+}

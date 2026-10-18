@@ -2,8 +2,8 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createTrip, submitPrivate, editPrivate, confirmPrivate } from '@/lib/server/data';
-import { InvalidLink, memberLinkForInvite, memberScreen } from '@/lib/server/screens';
+import { createTrip, submitPrivate, editPrivate, confirmPrivate, publish } from '@/lib/server/data';
+import { InvalidLink, memberLinkForInvite, memberScreen, checkToken } from '@/lib/server/screens';
 import { combineIdealDay, dealBreakers, validBudget } from '@/lib/shared/intake';
 export interface ActionResult { error?: string; url?: string; version?: number }
 const message = (error: unknown) => error instanceof InvalidLink ? 'This private link is no longer available.' :
@@ -69,4 +69,17 @@ export async function deferAnswerAction(token: string): Promise<ActionResult> {
     await submitPrivate(token, { ceiling_inr: null, deal_breakers: own.input?.deal_breakers || [], ideal_day: own.input?.ideal_day || null, deferred: true });
     revalidatePath(`/m/${token}`); return {};
   } catch (error) { return { error: message(error) }; }
+}
+
+export async function publishPlanAction(token: string): Promise<ActionResult> {
+  try {
+    checkToken(token);
+    await publish(token); // Rechecks every confirmation atomically; UI gating is not authorization.
+    revalidatePath(`/o/${token}`);
+    revalidatePath('/g/[invite_code]', 'page');
+    revalidatePath('/m/[member_token]', 'page');
+    return {};
+  } catch {
+    return { error: 'Everyone needs to confirm their current answer before you can reveal the plan. Refresh and try again.' };
+  }
 }
