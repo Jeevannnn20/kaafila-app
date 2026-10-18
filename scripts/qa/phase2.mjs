@@ -1,0 +1,55 @@
+// Browser QA uses synthetic answers only. Keeps the demo trip for manual review.
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||(existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),headless:true});
+const base=process.env.BASE_URL||'http://localhost:3000';const screenshots=process.env.QA_OUTPUT_DIR||join(tmpdir(),'kaafila-phase2-qa');await fs.mkdir(screenshots,{recursive:true});
+let checks=0;const errors=[];const contexts=[];
+async function context(){const c=await browser.newContext({viewport:{width:390,height:844},permissions:['clipboard-read','clipboard-write']});contexts.push(c);return c;}
+function watch(p){p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});}
+async function mobile(p,label){await p.evaluate(()=>document.fonts.ready);const sizes=await p.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,targets:[...document.querySelectorAll('button,a,input,select,textarea')].filter(e=>e.getBoundingClientRect().height>0).filter(e=>e.getBoundingClientRect().height<47.5).map(e=>({tag:e.tagName,text:e.textContent?.slice(0,35),height:e.getBoundingClientRect().height}))}));assert(sizes.scroll<=390,`${label} overflow: ${JSON.stringify(sizes)}`);assert.equal(sizes.targets.length,0,`${label} small targets: ${JSON.stringify(sizes.targets)}`);checks++;}
+async function screenshot(p,name){await p.screenshot({path:`${screenshots}/${name}.png`,fullPage:true});}
+async function clickWait(p,name){await p.getByRole('button',{name,exact:true}).click();}
+try{
+ const orgContext=await context();const org=await orgContext.newPage();watch(org);
+ await org.goto(base,{waitUntil:'networkidle'});assert((await org.locator('h1').innerText()).includes('Plan the trip.'));
+ await mobile(org,'landing');await screenshot(org,'landing');await org.getByRole('link',{name:'Start a trip'}).click();await org.waitForURL('**/new');
+ await mobile(org,'new');await org.getByLabel('Trip name',{exact:true}).fill('Kaafila · four-friend demo');
+ await org.getByLabel('Your name',{exact:true}).fill('Me');await org.getByLabel('Friend 1',{exact:true}).fill('Friend One');await org.getByLabel('Friend 2',{exact:true}).fill('Friend Two');
+ await org.getByRole('button',{name:'+ Add a friend',exact:true}).click();await org.getByLabel('Friend 3',{exact:true}).fill('Friend Three');await screenshot(org,'new');
+ await clickWait(org,'Create trip');await org.waitForURL('**/o/*',{timeout:30000});
+ const organiser=org.url();const invite=await org.getByLabel('Invite link',{exact:true}).inputValue();
+ await mobile(org,'board');await screenshot(org,'board-waiting');
+ await clickWait(org,'Copy link');assert.equal(await org.evaluate(()=>navigator.clipboard.readText()),invite);checks++;
+ const whatsapp=await org.getByRole('link',{name:'Share on WhatsApp'}).getAttribute('href');assert(new URL(whatsapp).searchParams.get('text').includes(invite));
+ const amounts=[45123,55678,63210,74999];const names=['Me','Friend One','Friend Two','Friend Three'];const links=[];let joinHTML='';
+ for(let i=0;i<4;i++){
+  const c=await context();const p=await c.newPage();watch(p);await p.goto(invite,{waitUntil:'networkidle'});
+  if(i===0){await mobile(p,'join');await screenshot(p,'join');joinHTML=await p.content();}
+  await p.getByRole('button',{name:names[i],exact:true}).click();await p.waitForURL('**/m/*');links.push(p.url());
+  await p.getByLabel('The most you can spend in total (₹)',{exact:true}).waitFor();
+  assert.equal(await p.locator('.shell:visible').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(70, 3, 13)');assert(await p.getByText('only you',{exact:true}).isVisible());
+  if(i===1){await p.getByRole('button',{name:'I’m fine with whatever the group decides',exact:true}).click();await p.getByRole('heading',{name:'Fair to you. Not just the group.'}).waitFor();await mobile(p,'refusal');await screenshot(p,'refusal');await clickWait(p,'Close for now');await p.getByText('Your answer is still needed.',{exact:false}).waitFor();}
+  await p.getByLabel('The most you can spend in total (₹)',{exact:true}).fill(String(amounts[i]));
+  assert.equal(await p.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),new Intl.NumberFormat('en-IN').format(amounts[i]));
+  if(i===0){await clickWait(p,'Hostel dorms');await clickWait(p,'Red-eye flights');await p.getByLabel('Anything else?',{exact:false}).fill('Synthetic note — no seafood');await p.getByLabel('Your ideal day',{exact:true}).fill('Synthetic private day — a slow breakfast');await mobile(p,'intake');await screenshot(p,'intake');}
+  await clickWait(p,'Check my answer');await p.getByRole('heading',{name:'Here’s what I noted'}).waitFor();
+  if(i===0){await mobile(p,'readback');await screenshot(p,'readback');assert((await p.locator('main:visible').innerText()).includes('No hostel dorms · No red-eye flights'));await clickWait(p,'Edit');await p.getByRole('heading',{name:'What works for you?'}).waitFor();assert.equal(await p.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await clickWait(p,'Check my answer');await p.getByRole('heading',{name:'Here’s what I noted'}).waitFor();}
+  await clickWait(p,'Confirm');await p.getByRole('heading',{name:'Done.',exact:true}).waitFor();await mobile(p,'confirmed');if(i===0){await screenshot(p,'confirmed');await org.waitForFunction(() => [...document.querySelectorAll('.counter')].some(e => e.textContent === '1 of 4 confirmed'), undefined, {timeout:16000});checks++;}
+  // Another invite holder must not receive this already-claimed private URL.
+  if(i===0){const outsider=await orgContext.newPage();await outsider.goto(invite);await outsider.getByRole('button',{name:'Me',exact:true}).click();await outsider.waitForURL('**/j/*?claimed=1');assert(!(await outsider.content()).includes('45123'));await outsider.close();checks++;}
+ }
+ await org.bringToFront();await org.reload({waitUntil:'networkidle'});await org.getByText('4 of 4 confirmed',{exact:true}).waitFor({timeout:16000});
+ const reveal=org.getByRole('button',{name:'Reveal the plan to the group',exact:true});assert(await reveal.isDisabled());assert.equal(await reveal.getAttribute('title'),'Coming next');
+ await mobile(org,'ready board');await screenshot(org,'board-ready');
+ const html=await org.content();for(const amount of amounts){assert(!html.includes(String(amount)),'Ceiling leaked in organiser HTML');assert(!html.includes(new Intl.NumberFormat('en-IN').format(amount)),'Formatted ceiling leaked');}
+ for(const privateText of ['Synthetic note','Synthetic private day','ceiling_inr','deal_breakers'])assert(!html.includes(privateText),`Private field leaked: ${privateText}`);
+ for(const link of links)assert(!joinHTML.includes(link.split('/').pop()),'Member token leaked into join HTML');
+ const bad=await orgContext.newPage();await bad.goto(base+'/m/invalid');await bad.getByRole('heading',{name:'This link isn’t available.'}).waitFor();await mobile(bad,'invalid link');assert.equal(await bad.locator('.shell:visible').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(249, 239, 217)');await screenshot(bad,'invalid');await bad.close();
+ assert.equal(errors.length,0,JSON.stringify(errors));
+ const output={landing:base,newTrip:base+'/new',organiser,invite,members:links,mobileChecks:checks,browserErrors:errors,screenshots};await fs.writeFile(join(screenshots,'urls.json'),JSON.stringify(output,null,2));console.log(JSON.stringify(output,null,2));
+}finally{await browser.close()}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { computePlanPure, NotReady } from '../../lib/server/plan.ts';
-import { assertMemberTransition, assertTripTransition, IllegalTransition } from '../../lib/server/state.ts';
-import type { MemberStatus, Option, PlanSnapshot } from '../../lib/server/types.ts';
+import { computePlanPure, NotReady } from '../../src/lib/server/plan.ts';
+import { assertMemberTransition, assertTripTransition, IllegalTransition } from '../../src/lib/server/state.ts';
+import type { MemberStatus, Option, PlanSnapshot } from '../../src/lib/server/types.ts';
 const option = (id: string, price: number, tags: string[] = [], destination = 'Goa'): Option => ({
   id, destination, title: 'Sample', per_person_inr: price, tags, notes: 'SAMPLE DATA', checked_on: '2026-10-18',
 });

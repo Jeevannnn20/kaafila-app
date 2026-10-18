@@ -1,10 +1,10 @@
 // Live smoke test: creates only a synthetic trip, then deletes that exact trip.
 // Does not print tokens, private answers, database rows, or raw database errors.
 import assert from 'node:assert/strict';
-import { createServerClient } from '../lib/server/supabase.ts';
-import { createDataLayer } from '../lib/server/data.ts';
-import { createCommandStore } from '../lib/server/supabase.ts';
-import { NotReady } from '../lib/server/plan.ts';
+import { createServerClient } from '../src/lib/server/supabase.ts';
+import { createDataLayer } from '../src/lib/server/data.ts';
+import { createCommandStore } from '../src/lib/server/supabase.ts';
+import { NotReady } from '../src/lib/server/plan.ts';
 const client = createServerClient();
 const api = createDataLayer(createCommandStore(), process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000');
 let tripID: string | undefined;

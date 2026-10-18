@@ -38,8 +38,8 @@ export function createDataLayer(store: CommandStore, appURL: string) {
         name, destination: input.destination?.trim() || null, ...dates,
         organiser_token: organiserToken, invite_code: inviteCode, members,
       });
-      return { trip_id: result.id, organiser_link: new URL(`/organiser/${organiserToken}`, base).href,
-        invite_link: new URL(`/invite/${inviteCode}`, base).href };
+      return { trip_id: result.id, organiser_link: new URL(`/o/${organiserToken}`, base).href,
+        invite_link: new URL(`/j/${inviteCode}`, base).href };
     },
     async joinByInvite(inviteCode: string) {
       return store.call<MemberSummary[]>('joinByInvite', { invite_code: requiredText(inviteCode) });
@@ -52,8 +52,8 @@ export function createDataLayer(store: CommandStore, appURL: string) {
         member_token: requiredText(memberToken), ...privateArgs(input),
       });
     },
-    async confirmPrivate(memberToken: string) {
-      return store.call<{ status: 'CONFIRMED' }>('confirmPrivate', { member_token: requiredText(memberToken) });
+    async confirmPrivate(memberToken: string, expectedVersion?: number) {
+      return store.call<{ status: 'CONFIRMED' }>('confirmPrivate', { member_token: requiredText(memberToken), expected_version: expectedVersion });
     },
     async editPrivate(memberToken: string, input: PrivateInput) {
       if (input.ceiling_inr == null || input.deferred) throw new Error('InvalidInput');
@@ -83,7 +83,7 @@ export const createTrip = (input: CreateTripInput) => layer().createTrip(input);
 export const joinByInvite = (code: string) => layer().joinByInvite(code);
 export const getMemberByToken = (token: string) => layer().getMemberByToken(token);
 export const submitPrivate = (token: string, input: PrivateInput) => layer().submitPrivate(token, input);
-export const confirmPrivate = (token: string) => layer().confirmPrivate(token);
+export const confirmPrivate = (token: string, version?: number) => layer().confirmPrivate(token, version);
 export const editPrivate = (token: string, input: PrivateInput) => layer().editPrivate(token, input);
 export const getOrganiserStatus = (token: string) => layer().getOrganiserStatus(token);
 export const computePlan = (id: string) => layer().computePlan(id);

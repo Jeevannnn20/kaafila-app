@@ -1,8 +1,8 @@
 import { PGlite } from '@electric-sql/pglite';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { beforeAll, beforeEach, afterAll, describe, expect, it } from 'vitest';
-import { createDataLayer } from '../../lib/server/data.ts';
-import type { CommandStore } from '../../lib/server/types.ts';
+import { createDataLayer } from '../../src/lib/server/data.ts';
+import type { CommandStore } from '../../src/lib/server/types.ts';
 
 let db: PGlite;
 const store: CommandStore = { async call<T>(action: string, args: Record<string, unknown>): Promise<T> {
@@ -26,7 +26,9 @@ async function state(id: string) { return (await db.query<{ status: string }>('s
 beforeAll(async () => {
   db = new PGlite();
   await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
-  await db.exec(await readFile('supabase/migrations/001_init.sql', 'utf8'));
+  for (const file of (await readdir('supabase/migrations')).filter(f => f.endsWith('.sql')).sort()) {
+    await db.exec(await readFile('supabase/migrations/' + file, 'utf8'));
+  }
 });
 beforeEach(async () => { await db.exec('TRUNCATE public.trips,public.options CASCADE'); });
 afterAll(async () => { await db.close(); });
@@ -125,4 +127,26 @@ describe('actual SQL migration and server facade', () => {
     for (const amount of [0, -1, 1.5, Infinity]) await expect(api.submitPrivate(t.members[0].member_token, privateInput(amount))).rejects.toThrow('InvalidInput');
     await expect(db.query("update public.trips set status='PUBLISHED' where id=$1", [t.trip_id])).rejects.toThrow('IllegalTransition');
   });
+});
+
+it('rejects a stale read-back and only confirms the current version', async () => {
+  const t = await trip(); const token = t.members[0].member_token;
+  await api.submitPrivate(token, privateInput(45000));
+  await api.editPrivate(token, privateInput(35000));
+  await expect(api.confirmPrivate(token, 1)).rejects.toThrow('StaleConfirmation');
+  expect((await api.getMemberByToken(token)).status).toBe('ANSWERED');
+  await api.confirmPrivate(token, 2);
+  expect((await api.getMemberByToken(token)).status).toBe('CONFIRMED');
+});
+it('does not reissue a claimed member token to another holder of the group invite', async () => {
+  const t = await trip(); const member = t.members[0];
+  const args = { invite_code: t.invite, member_id: member.id };
+  const first = await store.call<{ member_token: string }>('claimMember', args);
+  expect(first.member_token).toBe(member.member_token);
+  await expect(store.call('claimMember', args)).rejects.toThrow('AlreadyClaimed');
+  expect(await store.call('claimMember', { ...args, proof: first.member_token })).toEqual(first);
+  await api.submitPrivate(first.member_token, privateInput(45000));
+  await expect(store.call('claimMember', { ...args, proof: 'wrong-browser' })).rejects.toThrow('AlreadyClaimed');
+  const another = await trip();
+  await expect(store.call('claimMember', { invite_code: another.invite, member_id: member.id })).rejects.toThrow('NotFound');
 });

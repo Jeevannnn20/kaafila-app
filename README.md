@@ -37,7 +37,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Kaafila local setup
 
-The scaffold uses the Next.js App Router, TypeScript, Tailwind and ESLint. The only product screen is a placeholder home page. The foundation migration and server-only data layer are now implemented.
+The scaffold uses the Next.js App Router, TypeScript, Tailwind and ESLint. Phase 2 includes the landing page, trip setup, organiser board, invite picker and private intake/read-back screens.
 
 Use Node.js 22.18 or newer for the TypeScript connection-check script (verified with Node.js 26).
 
@@ -60,17 +60,17 @@ Vercel import is pending Monday. The current npm audit reports five high-severit
 
 Migration: `supabase/migrations/001_init.sql`. It creates `trips`, `members`, `private_inputs`, `options` and `events`. Every table has RLS enabled, with no anon/authenticated policies and no browser-role table or RPC privileges. Only the server service role accesses the data.
 
-`lib/server/data.ts` exports `createTrip`, `joinByInvite`, `getMemberByToken`, `submitPrivate`, `confirmPrivate`, `editPrivate`, `getOrganiserStatus`, `computePlan`, `getPrivateView` and `publish`. All modules in `lib/server/` import `server-only`. CLI scripts use the `react-server` Node condition; browser imports remain blocked by Next.js.
+`src/lib/server/data.ts` exports `createTrip`, `joinByInvite`, `getMemberByToken`, `submitPrivate`, `confirmPrivate`, `editPrivate`, `getOrganiserStatus`, `computePlan`, `getPrivateView` and `publish`. All modules in `src/lib/server/` import `server-only`. CLI scripts use the `react-server` Node condition; browser imports remain blocked by Next.js.
 
 - `createTrip` accepts `{name, destination?, dates?: {start_date?, end_date?}, memberNames}`. Dates use YYYY-MM-DD. It returns `trip_id`, `organiser_link` and `invite_link`. Every token uses 24 random bytes, encoded as base64url.
-- The returned links reserve future routes; this phase adds no organiser, invite or member screens or HTTP endpoints. Invite lookup returns names/statuses and never another member's token.
+- Trip creation returns `/o/` organiser and `/j/` invite links. Invite lookup returns names/statuses and never includes member tokens in the shared page.
 - `submitPrivate` and `editPrivate` replace the private answer. Edits require a positive amount and invalidate confirmation. Versions increment on replacement; raw private inputs never go into events.
 - `getOrganiserStatus` returns names/statuses and counts only. It never returns budgets, deal-breakers, ideal days, private input versions or member tokens.
-- `computePlanPure` in `lib/server/plan.ts` has no IO. The `computePlan` loader audits the snapshot read, then requires all non-dropped members confirmed and the minimum responder count. It filters by destination, price and all deal-breaker tags and ranks prices descending (ties by option ID).
-- `group_max_inr` is a sensitive internal aggregate: never forward it directly to an organiser/group UI. No shared HTTP endpoint is added in this phase.
+- `computePlanPure` in `src/lib/server/plan.ts` has no IO. The `computePlan` loader audits the snapshot read, then requires all non-dropped members confirmed and the minimum responder count. It filters by destination, price and all deal-breaker tags and ranks prices descending (ties by option ID).
+- `group_max_inr` is a sensitive internal aggregate: never forward it directly to an organiser/group UI. No shared endpoint returns this raw aggregate.
 - `getPrivateView` accepts only that member's token and returns their own ceiling, share and spare. Share uses the highest-ranked fitting option, or the group maximum if there are no options. No persisted plan/booking is added; this phase computes against current option data.
 - `publish` rechecks readiness inside the database transaction. No private data is stored on `trips`.
-- SQL guards mirror the explicit transitions in `lib/server/state.ts`. State-changing commands lock the trip before editing members/private inputs. All successful public data operations write a type-only audit row with an empty payload. The database rejects any nonempty event payload. Failed SQL transactions roll back their writes; pure helpers have no audit side effects.
+- SQL guards mirror the explicit transitions in `src/lib/server/state.ts`. State-changing commands lock the trip before editing members/private inputs. All successful public data operations write a type-only audit row with an empty payload. The database rejects any nonempty event payload. Failed SQL transactions roll back their writes; pure helpers have no audit side effects.
 
 Checks and sample data:
 
@@ -86,3 +86,30 @@ npm run check:foundation
 `seed:options` upserts six Goa and six Da Nang options using fixed sample IDs so reruns do not duplicate them. The notes explicitly label these as illustrative sample data, not live prices or availability. `checked_on` is the current date in Asia/Kolkata.
 
 `check:foundation` exercises the live RPC path using only a newly created synthetic trip, then deletes that exact trip and its temporary audit records. It never prints private answers or tokens. Vitest separately runs the actual migration in embedded Postgres and checks privacy, RLS, plan filters, deferral, reconfirmation, readiness, publication and audit payloads without touching remote data.
+
+
+## Phase 2 screens
+
+| Route | Audience | Behaviour |
+|---|---|---|
+| `/` | Shared | Landing and start-trip link |
+| `/new` | Shared | Trip setup; at least three different names, including the organiser |
+| `/o/[organiser_token]` | Organiser | Trip/invite metadata, names/statuses and confirmation counts only; refreshes every ten seconds |
+| `/j/[invite_code]` | Shared invite | Name selection through a Server Action; no member tokens embedded in the page |
+| `/m/[member_token]` | Private | Own intake, read-back, explicit confirmation and own confirmed status |
+
+The server layer lives in `src/lib/server`. Client components import only Server Action proxies and type-only DTOs; they never construct or import a Supabase client. The private screens use maroon with cream text and an “only you” pill. Shared screens use cream with maroon text. Reckless and Ivar Text load locally from the supplied design kit using `@font-face`; styling imports `design/tokens.css`.
+
+A read-back confirmation carries its input version. The RPC rejects stale confirmations atomically. Closing the deferral panel without a valid number records DEFERRED; it never counts as confirmation. “Anything else?” is appended to `ideal_day` as `Also: …`. Only the six specified option tags are accepted by the intake action.
+
+The invite/name picker is self-selection, not identity verification. To protect existing private answers, the first selection claims that member link, records a type-only audit event and sets an HttpOnly, SameSite browser cookie. A different invite holder cannot reissue a claimed token or open an existing answer through the name picker. The original private URL remains a bearer credential and works in another browser; keep it private. Invite-only first selection is intended for the requested friend-group flow, not verified identity onboarding.
+
+All pages suppress referrers, including token-bearing paths. Analytics is off unless `NEXT_PUBLIC_POSTHOG_KEY` is set. Its only events are `trip_created`, `invite_copied`, `member_opened`, `deferral_shown` and `member_confirmed`. Autocapture, pageviews, session replay, surveys and feature flags are disabled. The before-send hook drops unapproved events and strips URL/referrer/form properties. No budgets, deal-breakers, notes, trip/member tokens or names are sent.
+
+The READY reveal button is deliberately disabled with “Coming next”; Phase 2 never publishes a plan.
+
+### Browser QA
+
+Run `npm run dev`, then `npm run test:ui`. The script uses 390 × 844 browser contexts, creates a synthetic four-member demo and leaves it for manual testing. It exercises creation, invite/name selection, private intake, deferral, read-back, edit/reconfirm, automatic status refresh, clipboard/share controls, READY reveal state and invalid links. It checks the organiser HTML for every synthetic ceiling and private preference, verifies claimed links cannot be reissued, and checks 48px controls and horizontal overflow. Output URLs and screenshots are written to a temporary QA directory, not committed.
+
+Playwright uses installed Google Chrome on macOS. Otherwise install its browser with `npx playwright install chromium`, or set `CHROME_PATH`. `BASE_URL` and `QA_OUTPUT_DIR` can override the local URL and artifact directory. No real traveller data is needed.

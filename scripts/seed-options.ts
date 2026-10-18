@@ -1,6 +1,6 @@
 // SAMPLE DATA ONLY: these are not live quotes or availability.
 import { pathToFileURL } from 'node:url';
-import { createServerClient } from '../lib/server/supabase.ts';
+import { createServerClient } from '../src/lib/server/supabase.ts';
 export function sampleOptions(today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })) {
   const rows: [string, string, number, string[]][] = [
     ['Goa', 'Sample dorm stay', 9000, ['dorm', 'beach']],
