@@ -1,0 +1,197 @@
+/* ============================================================
+   THE GREAT REWIRING — DESIGN TOKENS
+   Derived from the-ken.com/case-competition-2026 (captured 2026-09-10).
+   Every value is lifted verbatim from the page's stylesheets
+   (inline page CSS, case-build-competition-landing.css, common.css).
+   Nothing has been rounded to a grid.
+   ============================================================ */
+:root {
+  /* ---------- INK (text) ---------- */
+  --ink:        #321f1f;                 /* dark-100: headings, body on paper */
+  --ink-90:     rgba(50, 31, 31, 0.9);
+  --ink-80:     rgba(50, 31, 31, 0.8);   /* dark-80: default body copy */
+  --ink-72:     rgba(50, 31, 31, 0.72);  /* icons, secondary labels */
+  --ink-64:     rgba(50, 31, 31, 0.64);  /* soft intro text, footers */
+  --ink-60:     rgba(50, 31, 31, 0.6);   /* italic format hints, caveats */
+  --ink-56:     rgba(50, 31, 31, 0.56);  /* helper text, close icons */
+  --ink-50:     rgba(50, 31, 31, 0.5);   /* percentages, quiet numbers */
+  --ink-48:     rgba(50, 31, 31, 0.48);  /* placeholders */
+  --ink-32:     rgba(50, 31, 31, 0.32);  /* dashed rules, heading underlines */
+  --ink-28:     rgba(50, 31, 31, 0.28);  /* radio/checkbox borders */
+  --ink-24:     rgba(50, 31, 31, 0.24);  /* hairline on paper */
+  --ink-16:     rgba(50, 31, 31, 0.16);  /* grid dividers, button borders */
+  --ink-14:     rgba(50, 31, 31, 0.14);  /* column separators */
+  --ink-12:     rgba(50, 31, 31, 0.12);  /* swatch borders, chart axis */
+  --ink-08:     rgba(50, 31, 31, 0.08);  /* sponsor card border */
+  --ink-05:     rgba(50, 31, 31, 0.05);  /* quiet wash */
+  --ink-deep:   #261717;                 /* old section titles */
+  --ink-deeper: #201111;
+  --ink-ken-secondary-400: #665757;      /* The Ken "Secondary-400" */
+
+  /* ---------- MAROON & CRIMSON (brand) ---------- */
+  --maroon:          #46030d;  /* hero ground, app header, title slides */
+  --maroon-shade:    #140003;
+  --crimson:         #972933;  /* section titles on paper, links, the 46px form button */
+  --crimson-hover:   #7e2129;
+  --crimson-deep:    #8f2730;  /* PRIMARY BUTTON, eyebrows, badges, the hero wash */
+  --crimson-deep-92: rgba(143, 39, 48, 0.92);  /* "closes" ribbon */
+  --crimson-deep-80: rgba(143, 39, 48, 0.8);   /* count pill */
+  --crimson-deep-08: rgba(143, 39, 48, 0.08);  /* outline button hover */
+  --crimson-deep-05: rgba(143, 39, 48, 0.05);  /* selected card */
+  --crimson-deep-035: rgba(143, 39, 48, 0.035); /* card hover */
+  --crimson-bright:  #b52531;  /* modal section headings, nav button borders */
+  --crimson-cta:     #b5002c;  /* survey / reader CTA */
+  --crimson-cta-hover: #8f0023;
+  --crimson-updates: #82242b;  /* "Competition Updates" title */
+  --crimson-phase:   #9d0026;  /* phase numbers */
+  --crimson-scroll:  #9c0024;
+  --rose:            rgba(180, 74, 74, 0.9); /* date ribbons */
+
+  /* The Ken masthead red (site chrome, kicker tags) */
+  --ken-red:        #ff3333;
+  --ken-red-soft:   #ff6666;
+  --ken-red-tint:   #fad0d0;   /* asterisk bullets */
+  --ken-red-wash:   #eee7e7;   /* kicker tag ground */
+  --ken-red-paper:  #fdf6f7;   /* selected option ground */
+
+  /* ---------- PAPER (surfaces) ---------- */
+  --paper:         #f9efd9;  /* cream: section ground, modal ground, sticky tab bar */
+  --paper-light:   #fff8e8;  /* cream text on dark, confirm dialogs */
+  --paper-lighter: #fffbf2;  /* updates sheet, cream copy on crimson */
+  --paper-warm:    #f5e0c6;  /* titles on crimson */
+  --paper-sun:     #f2d49d;  /* submissions CTA band */
+  --paper-gold:    #efd39b;  /* survey details panel */
+  --paper-butter:  #ffeb9a;  /* bonus box */
+  --paper-grey:    #f7f2f2;  /* The Ken body ground */
+  --paper-white:   #fffefe;
+  --white:         #ffffff;
+  --field-border:  #dee2e6;  /* input borders (The Ken's --tk-border-color) */
+  --paper-stamp:   rgba(249, 239, 217, 0.94); /* stamp badge ground */
+  --paper-light-85: rgba(255, 248, 232, 0.85); /* ledes on maroon */
+  --paper-light-80: rgba(255, 248, 232, 0.8);  /* copy on maroon */
+  --paper-light-70: rgba(255, 248, 232, 0.7);  /* countdown labels */
+  --paper-light-60: rgba(255, 248, 232, 0.6);  /* small print on maroon */
+  --paper-light-40: rgba(255, 248, 232, 0.4);  /* hairlines and outline buttons on maroon */
+  --paper-light-30: rgba(255, 248, 232, 0.3);  /* slide footer rule on crimson */
+  --paper-light-16: rgba(255, 248, 232, 0.16); /* button hairline on maroon */
+  --paper-light-08: rgba(255, 248, 232, 0.08); /* countdown unit ground */
+
+  /* ---------- BANDS (section accents) ---------- */
+  --ochre:       #a26028;  /* judging band ground, survey title */
+  --ochre-dot:   #cf8d24;
+  --sand:        #d4c8ad;  /* survey band base */
+  --sand-dark:   #dcd3c0;  /* updates group header */
+  --sand-light:  #ded8cc;
+  --sky:         #d2e5e9;  /* partners band ground */
+  --sky-deep:    rgba(177, 204, 213, 0.9); /* spotlight box */
+  --teal:        #60b9bd;  /* hero button */
+  --teal-hover:  #4ba1a5;
+  --plum:        #4e2b61;  /* notice banner border */
+  --plum-wash:   rgba(78, 43, 97, 0.13);
+  --violet:      #4f40bb;  /* dot chart series 1 */
+  --violet-dot:  #50427b;  /* phase separators */
+  --olive:       #a3b74e;  /* live dot */
+  --olive-text:  #838b61;  /* phase dates */
+  --pink:        #e35ea3;  /* dot chart series 3 */
+  --success:     #2e7d32;
+  --success-hover: #266a2a;
+
+  /* ---------- CHART SERIES (literal hex, in order) ---------- */
+  --chart-1: #4f40bb;  --chart-2: #cf8d24;  --chart-3: #e35ea3;  --chart-hollow: rgba(50, 31, 31, 0.4);
+
+  /* ---------- TYPE FAMILIES ---------- */
+  --font-display:    'Reckless', 'Instrument Serif', Georgia, serif;      /* Bold 700 titles, Medium 500 card titles */
+  --font-serif:      'Ivar Text', 'Source Serif 4', Georgia, serif;       /* intros, italic ribbons, footers */
+  --font-sans:       'Archivo', 'Helvetica Neue', Arial, sans-serif;      /* everything else */
+  --font-accent:     'Jaini Purva', 'Archivo', serif;                     /* hero subtitle, prize line, updates title */
+  --font-typewriter: 'American Typewriter', 'Courier New', Courier, monospace; /* torn-note quotes */
+
+  /* ---------- TYPE RAMP (desktop / mobile) ---------- */
+  --display-xl: 700 52px/1.04 var(--font-display);  --display-xl-tracking: -0.5px;   /* mobile 34px */
+  --display-lg: 500 40px/1.1 var(--font-display);                                    /* mobile 26px */
+  --display-md: 700 28px/36px var(--font-display); --display-md-tracking: -0.56px;   /* mobile 20px/26px, -0.4px */
+  --display-sm: 700 24px/30px var(--font-display); --display-sm-tracking: -0.24px;   /* mobile 20px/26px */
+  --display-lede: 500 24px/1.25 var(--font-display);                                 /* mobile 19px */
+  --serif-intro: 500 26px/1.23 var(--font-serif);                                    /* mobile 19px */
+  --serif-ribbon: italic 500 17px/1.2 var(--font-serif);                             /* mobile 13px */
+  --serif-footnote: italic 400 13px/1.4 var(--font-serif);
+  --body-xl: 400 20px/1.4 var(--font-sans);
+  --body-lg: 400 18px/24px var(--font-sans);   --body-tracking: 0.02em;              /* mobile 15px/22px */
+  --body:    400 16px/22px var(--font-sans);
+  --body-sm: 400 15px/22px var(--font-sans);
+  --body-xs: 400 14px/19px var(--font-sans);
+  --label:   500 14px/22px var(--font-sans);
+  --button:  600 15.4px/20.5px var(--font-sans); --button-tracking: 0.31px;
+  --button-sm: 600 14px/20px var(--font-sans);   --button-sm-tracking: 0.28px;
+  --eyebrow: 600 12px/18px var(--font-sans);     --eyebrow-tracking: 0.02em;  /* uppercase */
+  --kicker:  600 10px/14px var(--font-sans);     --kicker-tracking: 0.3px;    /* uppercase, rotate(-2.5deg) */
+  --badge:   700 10px/14px var(--font-sans);     --badge-tracking: 0.06em;    /* uppercase, rotate(-8deg) */
+  --helper:  400 12px/16px var(--font-sans);
+  --accent-lg: 400 22px/24px var(--font-accent);   /* prize line, uppercase; mobile 18px */
+  --accent-md: 500 20px/24px var(--font-accent);   /* updates title */
+  --accent-sm: 600 18px/24px var(--font-accent);   /* hero subtitle; mobile 12px/16px */
+  --typewriter: 400 12px/1.4 var(--font-typewriter); --typewriter-tracking: 0.01em;
+
+  /* ---------- SPACE ---------- */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-16: 64px;
+  --band-pad-mobile: 40px 20px 44px;     /* every full-width band */
+  --band-pad-tablet: 46px 32px 52px;
+  --band-pad-desktop: 50px 40px 60px;
+  --band-max: 1302px;                    /* content max width inside a band */
+  --measure: 62em;                       /* long copy max width */
+  --paragraph-gap: 24px;                 /* p + p on paper */
+  --list-gap: 24px;                      /* li + li in rules/criteria */
+
+  /* ---------- SHAPE ---------- */
+  --radius-input: 2px;   /* fields, option cards, chips */
+  --radius-button: 2.5px;
+  --radius-card: 4px;    /* ribbons, images, modals, tooltips */
+  --radius-panel: 6px;
+  --radius-sheet: 10px 10px 0 0;
+  --radius-pill: 999px;
+
+  /* ---------- LINES ---------- */
+  --line-grid:      1px solid rgba(50, 31, 31, 0.16);
+  --line-hair:      0.5px solid rgba(50, 31, 31, 0.16);
+  --line-hair-dark: 0.5px solid rgba(50, 31, 31, 0.24);
+  --line-dashed:    1px dashed rgba(50, 31, 31, 0.8);      /* modal divider */
+  --line-rule:      1.5px dashed rgba(50, 31, 31, 0.32);   /* criterion rule, 6px diamond ends */
+  --line-heading:   1px solid rgba(50, 31, 31, 0.32);      /* under section headings */
+  --line-black:     1px solid #000;                         /* modal header/footer, photo frames */
+  --line-button:    1.3px solid rgba(50, 31, 31, 0.16);
+  --line-tab-active: 3px solid rgba(50, 31, 31, 1);
+
+  /* ---------- ELEVATION ---------- */
+  --shadow-lift:    0 8px 18px rgba(0, 0, 0, 0.22);        /* button hover, translateY(-2px) */
+  --shadow-lift-dark: 0 8px 18px rgba(0, 0, 0, 0.28);      /* the teal button's hover on maroon */
+  --shadow-photo:   0 16px 34px rgba(18, 5, 7, 0.42);      /* framed banners */
+  --shadow-photo-hover: 0 24px 48px rgba(18, 5, 7, 0.52);
+  --shadow-sheet:   0 -6px 20px rgba(50, 31, 31, 0.22);    /* bottom sheet */
+  --shadow-float:   0 2px 12px rgba(0, 0, 0, 0.18);        /* round close button */
+  --shadow-poster:  drop-shadow(0 12px 22px rgba(18, 5, 7, 0.5));
+  --shadow-cluster: drop-shadow(0 16px 30px rgba(60, 44, 18, 0.34));
+
+  /* ---------- TEXTURE ---------- */
+  --paper-opacity-section: 0.4;   /* paper-texture, multiply, on cream bands */
+  --paper-opacity-sheet: 0.8;     /* on the updates sheet */
+  --noise-alpha-ochre: 0.12;      /* fractal noise on ochre band */
+  --noise-alpha-crimson: 0.2;     /* fractal noise on crimson band */
+  --hero-wash: radial-gradient(100% 271% at 0% 50%, #8f2730 15.41%, rgba(143, 39, 48, 0.87) 47.6%, rgba(83, 24, 29, 0.435) 73.8%, rgba(22, 9, 9, 0) 100%);
+  --hero-fade: linear-gradient(to bottom, rgba(70, 3, 13, 0) calc(100% - 300px), rgba(70, 3, 13, 0.92) calc(100% - 120px), rgba(70, 3, 13, 0.96) 100%);
+
+  /* ---------- MOTION ---------- */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-fold: cubic-bezier(0.65, 0, 0.35, 1);
+  --rise: gr-rise 0.6s ease forwards;      /* opacity 0→1, translateY 12px→0, stagger 0.12s/0.22s/0.28s/0.34s/0.4s */
+  --drift: gr-drift 4s ease-in-out infinite alternate;  /* ±5px */
+  --hover-lift: translateY(-2px);
+
+  /* ---------- TILTS ---------- */
+  --tilt-kicker: rotate(-2.5deg);
+  --tilt-ribbon: rotate(-2deg);
+  --tilt-ribbon-alt: rotate(1.5deg);
+  --tilt-badge: rotate(-8deg);
+  --tilt-icon: rotate(5deg);
+  --tilt-poster: rotate(6.73deg);
+}
