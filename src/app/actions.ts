@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { getDestinationNames } from '@/lib/server/catalog';
 import { generatePlans } from '@/lib/server/plans';
 import { createServerClient } from '@/lib/server/supabase';
 import { getMemberByToken, createTrip, submitPrivate, editPrivate, confirmPrivate, publish } from '@/lib/server/data';
@@ -27,11 +28,12 @@ export async function createTripAction(form: FormData): Promise<ActionResult> {
   const windowEnd = String(form.get('date_window_end') || '');
   const nights = Number(form.get('trip_length_nights'));
   if (!origin || !windowStart || !windowEnd || !Number.isInteger(nights) || nights<1 || !['fixed','shortlist','open'].includes(mode) || (mode==='shortlist' && !shortlist.length)) return { error: 'Add your origin, a date window, trip length and destination choice.' };
-  if (!name || (mode==='fixed' && (!['Goa', 'Da Nang', 'Other'].includes(choice) || !destination)) || names.length < 3 || names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== names.length) {
+  if (!name || (mode==='fixed' && !destination) || names.length < 3 || names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== names.length) {
     return { error: 'Add a trip name, destination and at least three different names, including yourself.' };
   }
   if (start_date && end_date && end_date < start_date) return { error: 'The end date must be on or after the start date.' };
   try {
+    if(mode==='fixed' && choice!=='Other' && !(await getDestinationNames()).includes(choice)) return {error:'Choose a catalog destination or select Other.'};
     const trip = await createTrip({ name, destination, dates: { start_date, end_date }, memberNames: names, origin_city: origin, date_window_start: windowStart, date_window_end: windowEnd, trip_length_nights: nights, destination_mode: mode as 'fixed' | 'shortlist' | 'open', destination_shortlist: shortlist });
     return { url: new URL(trip.organiser_link).pathname };
   } catch { return { error: 'We couldn’t create the trip. Check the dates and try again.' }; }

@@ -3,9 +3,9 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createTripAction } from '@/app/actions';
 import { track } from '@/lib/client/analytics';
-export function NewTripForm() {
+export function NewTripForm({ destinations }: { destinations: string[] }) {
   const [friends, setFriends] = useState([{ id: 0, name: 'Me' }, { id: 1, name: '' }, { id: 2, name: '' }]);
-  const [nextID, setNextID] = useState(3); const [destination, setDestination] = useState('Goa');
+  const [nextID, setNextID] = useState(3); const [destination, setDestination] = useState(destinations.includes('Goa') ? 'Goa' : destinations[0] || 'Other');
   const [mode, setMode] = useState('fixed');
   const [error, setError] = useState(''); const [pending, startTransition] = useTransition(); const router = useRouter();
   function submit(form: FormData) { setError(''); startTransition(async () => { const result = await createTripAction(form); if (result.error) setError(result.error); else if (result.url) { track('trip_created'); router.push(result.url); } }); }
@@ -13,7 +13,7 @@ export function NewTripForm() {
     <div className="field"><label htmlFor="origin-city">Origin city</label><input id="origin-city" name="origin_city" required autoComplete="address-level2"/></div>
     <div className="field"><label htmlFor="destination-mode">Destination mode</label><select id="destination-mode" name="destination_mode" value={mode} onChange={e => setMode(e.target.value)}><option value="fixed">One fixed destination</option><option value="shortlist">A shortlist</option><option value="open">Open to ideas</option></select></div>
     {mode === 'shortlist' && <div className="field"><label htmlFor="shortlist">Destination shortlist</label><input id="shortlist" name="destination_shortlist" required placeholder="Goa, Da Nang"/><p className="helper">Separate destinations with commas.</p></div>}
-    {mode === 'fixed' && <><div className="field"><label htmlFor="destination">Destination</label><select id="destination" name="destination" value={destination} onChange={e => setDestination(e.target.value)}><option>Goa</option><option>Da Nang</option><option>Other</option></select></div>
+    {mode === 'fixed' && <><div className="field"><label htmlFor="destination">Destination</label><select id="destination" name="destination" value={destination} onChange={e => setDestination(e.target.value)}>{destinations.map(name=><option key={name} value={name}>{name}</option>)}<option value="Other">Other</option></select></div>
     {destination === 'Other' && <div className="field"><label htmlFor="other-destination">Where are you thinking?</label><input id="other-destination" name="otherDestination" required/></div>}
     </>}
     <fieldset><legend>Trip window</legend><div className="date-grid"><div className="field"><label htmlFor="window-start">Window starts</label><input id="window-start" name="date_window_start" type="date" required/></div><div className="field"><label htmlFor="window-end">Window ends</label><input id="window-end" name="date_window_end" type="date" required/></div></div></fieldset>
