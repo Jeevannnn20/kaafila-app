@@ -1,9 +1,10 @@
 import 'server-only';
 import { createCommandStore, createServerClient } from './supabase';
-import { getMemberByToken, getOrganiserStatus, getPrivateView, getGroupProfile, joinByInvite } from './data';
+import { getMemberByToken, getOrganiserStatus, getGroupProfile, joinByInvite } from './data';
+import { planCommand, type PlanScreen, type PrivatePlan } from './plans';
 import { datePairs } from '../shared/preferences';
 import { privateDateConflicts } from '../engine/preferences';
-import type { GroupPlan, MemberStatus, PrivateInput, TripStatus } from './types';
+import type { MemberStatus, PrivateInput, TripStatus } from './types';
 export class InvalidLink extends Error { constructor() { super('InvalidLink'); } }
 export function checkToken(token: string) { if (!/^[A-Za-z0-9_-]{32}$/.test(token)) throw new InvalidLink(); }
 function failure(error: unknown) { if (error) throw new Error('Unable to load this trip. Please try again.'); }
@@ -50,28 +51,19 @@ export async function memberScreen(token: string) {
   const client = createServerClient();
   const { data: trip, error: tripError } = await client.from('trips').select('status,invite_code,date_window_start,date_window_end,trip_length_nights').eq('id', member.trip_id).single();
   failure(tripError);
-  let privateView = null; let hasOptions = false;
-  if (trip?.status === 'PUBLISHED' && member.status === 'CONFIRMED') {
-    try {
-      privateView = await getPrivateView(token);
-      // Only the boolean reaches this private client component, never the group ceiling.
-      const group = await groupScreen(trip.invite_code);
-      if (group.status !== 'PUBLISHED') privateView = null;
-      else hasOptions = Boolean(group.options?.length);
-    } catch (error) { if (!(error instanceof Error && error.message === 'NotReady')) throw error; }
-  }
+  const plans = member.status === 'CONFIRMED' && trip?.status !== 'INTAKE' ? (await planCommand<Omit<PlanScreen,'plans'> & {plans:PrivatePlan[]}>('private',{member_token:token})).plans : [];
   const answer = input ? { ...input, available_dates: datePairs(input.available_dates || []) } as OwnAnswer : null;
   let dateConflicts: ReturnType<typeof privateDateConflicts> = [];
   if (member.status === 'CONFIRMED' && trip?.trip_length_nights && trip.status !== 'INTAKE') {
     try { const profile = await getGroupProfile(member.trip_id); dateConflicts = privateDateConflicts(profile.dates, answer?.available_dates || [], trip.trip_length_nights); }
     catch (error) { if (!(error instanceof Error && error.message === 'NotReady')) throw error; }
   }
-  return { name: member.display_name, status: member.status, input: answer, privateView, hasOptions, dateConflicts,
+  return { name: member.display_name, status: member.status, input: answer, dateConflicts, plans,
     window: { start: trip?.date_window_start as string | null, end: trip?.date_window_end as string | null, nights: trip?.trip_length_nights as number | null } };
 }
 
-export async function groupScreen(code: string): Promise<GroupPlan> {
+export async function groupScreen(code: string): Promise<PlanScreen> {
   checkToken(code);
-  try { return await createCommandStore().call<GroupPlan>('getGroupPlan', { invite_code: code }); }
+  try { return await planCommand<PlanScreen>('shared', { invite_code: code }); }
   catch (error) { if (error instanceof Error && error.message === 'NotFound') throw new InvalidLink(); throw error; }
 }

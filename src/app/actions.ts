@@ -2,7 +2,9 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { createTrip, submitPrivate, editPrivate, confirmPrivate, publish } from '@/lib/server/data';
+import { generatePlans } from '@/lib/server/plans';
+import { createServerClient } from '@/lib/server/supabase';
+import { getMemberByToken, createTrip, submitPrivate, editPrivate, confirmPrivate, publish } from '@/lib/server/data';
 import { InvalidLink, memberLinkForInvite, memberScreen, checkToken } from '@/lib/server/screens';
 import { dealBreakers, validBudget } from '@/lib/shared/intake';
 import { interests, validRanges } from '@/lib/shared/preferences';
@@ -62,7 +64,12 @@ export async function submitAnswerAction(token: string, form: FormData): Promise
 }
 export async function confirmAnswerAction(token: string, version: number): Promise<ActionResult> {
   if (!Number.isInteger(version) || version < 1) return { error: 'Reload to check your latest read-back.' };
-  try { await confirmPrivate(token, version); revalidatePath(`/m/${token}`); return {}; }
+  try { await confirmPrivate(token, version);
+    const member=await getMemberByToken(token);
+    const {data:trip,error}=await createServerClient().from('trips').select('status').eq('id',member.trip_id).single();
+    if(error)throw new Error('Plan status unavailable');
+    if(trip.status==='READY')await generatePlans(member.trip_id);
+    revalidatePath('/g/[invite_code]','page'); revalidatePath('/m/[member_token]','page'); return {}; }
   catch (error) { return { error: message(error) }; }
 }
 export async function editAnswerAction(token: string): Promise<ActionResult> {
@@ -100,6 +107,9 @@ export async function deferAnswerAction(token: string, form?: FormData): Promise
 export async function publishPlanAction(token: string): Promise<ActionResult> {
   try {
     checkToken(token);
+    const {data:trip,error}=await createServerClient().from('trips').select('id').eq('organiser_token',token).single();
+    if(error||!trip)throw new InvalidLink();
+    await generatePlans(trip.id);
     await publish(token); // Rechecks every confirmation atomically; UI gating is not authorization.
     revalidatePath(`/o/${token}`);
     revalidatePath('/g/[invite_code]', 'page');

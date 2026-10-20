@@ -42,7 +42,7 @@ try{
   await intakeSteps(p,{first:i===0,datesDeferred:i===2,check:i===0?mobile:async()=>{}});if(i===0){await mobile(p,'intake');await screenshot(p,'intake');}
   await clickWait(p,'Check my answer');await p.getByRole('heading',{name:'Here’s what I noted'}).waitFor();
   if(i===0){await mobile(p,'readback');await screenshot(p,'readback');assert((await p.locator('main:visible').innerText()).includes('No hostel dorms · No red-eye flights'));for(const ownText of ['2026-12-04','food','culture','4 of 5','My own room','Jain','Synthetic note'])assert((await p.locator('main:visible').innerText()).includes(ownText));await clickWait(p,'Edit');await p.getByRole('heading',{name:'What works for you?'}).waitFor();assert.equal(await p.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await advanceToReadback(p);}
-  await clickWait(p,'Confirm');await p.getByRole('heading',{name:'Done.',exact:true}).waitFor();await mobile(p,'confirmed');console.log(`Member ${i+1} confirmed.`);if(i===0){await screenshot(p,'confirmed');await org.waitForFunction(() => [...document.querySelectorAll('.counter')].some(e => e.textContent === '1 of 4 confirmed'), undefined, {timeout:16000});checks++;}
+  const confirmationStarted=Date.now();await clickWait(p,'Confirm');await p.getByRole('heading',{name:/^(Done\.|Your part of the plan\.)$/,exact:true}).waitFor();if(i===3){const elapsed=Date.now()-confirmationStarted;assert(elapsed<20000,`Generation took ${elapsed}ms`);console.log(`READY to three plans: ${elapsed}ms`);}await mobile(p,'confirmed');console.log(`Member ${i+1} confirmed.`);if(i===0){await screenshot(p,'confirmed');await org.waitForFunction(() => [...document.querySelectorAll('.counter')].some(e => e.textContent === '1 of 4 confirmed'), undefined, {timeout:16000});checks++;}
   // Another invite holder must not receive this already-claimed private URL.
   if(i===0){const outsider=await orgContext.newPage();await outsider.goto(invite);await outsider.getByRole('button',{name:'Me',exact:true}).click();await outsider.waitForURL('**/j/*?claimed=1');assert(!(await outsider.content()).includes('45123'));await outsider.close();checks++;}
  }
@@ -53,24 +53,25 @@ try{
  for(const privateText of ['Synthetic note','Synthetic private day','ceiling_inr','deal_breakers','available_dates','interests','room_pref','food_pref','Private M1','2026-12-04','Hostel dorms','Red-eye flights'])assert(!html.includes(privateText),`Private field leaked: ${privateText}`);
  for(const link of links)assert(!joinHTML.includes(link.split('/').pop()),'Member token leaked into join HTML');
 
+ const readyGroup=await orgContext.newPage();await readyGroup.goto(waitingURL);assert.equal(await readyGroup.locator('.option-card').count(),3);await readyGroup.close();
  await reveal.click();await org.getByLabel('Group plan link',{exact:true}).waitFor();const groupURL=await org.getByLabel('Group plan link',{exact:true}).inputValue();
  const publishedHTML=await org.content();for(const amount of amounts){assert(!publishedHTML.includes(String(amount)));assert(!publishedHTML.includes(new Intl.NumberFormat('en-IN').format(amount)));}
  await clickWait(org,'Copy group link');assert.equal(await org.evaluate(()=>navigator.clipboard.readText()),groupURL);
  const sharePlan=await org.getByRole('link',{name:'Share plan on WhatsApp'}).getAttribute('href');assert(new URL(sharePlan).searchParams.get('text')===`The plan for [test] Kaafila · four-friend demo is ready — ${groupURL}`);
  const group=await orgContext.newPage();watch(group);await group.goto(groupURL,{waitUntil:'networkidle'});
- assert.equal((await group.locator('.group-maximum').innerText()).replace(/\s+/g,' '),'This group can do up to ₹45,123 per person.');assert.equal(await group.locator('.option-card').count(),3);await mobile(group,'published group');await screenshot(group,'group-published');
+ assert.equal(await group.locator('.group-maximum').count(),0);await group.locator('details').first().locator('summary').click();assert.equal(await group.locator('details').first().getByRole('heading',{name:/^Day /}).count(),4);assert.equal(await group.locator('.option-card').count(),3);await mobile(group,'published group');await screenshot(group,'group-published');
  const groupText=await group.locator('main:visible').innerText();for(const name of names)assert(!new RegExp('\\b'+name+'\\b').test(groupText),'Member name shown in group plan');
- const groupHTML=await group.content();for(const amount of amounts.slice(1)){assert(!groupHTML.includes(String(amount)));assert(!groupHTML.includes(new Intl.NumberFormat('en-IN').format(amount)));}
+ const groupHTML=await group.content();for(const amount of amounts){assert(!groupHTML.includes(String(amount)));assert(!groupHTML.includes(new Intl.NumberFormat('en-IN').format(amount)));}
  for(const text of ['Hostel dorms','Red-eye flights','deal_breakers','ceiling_inr','Synthetic private day','Synthetic note'])assert(!groupHTML.includes(text),`Private field in group HTML: ${text}`);
- console.log('Published group: correct minimum, three fitting options, no private fields.');
+ console.log('Published group: three grounded full plans, no ceilings or private fields.');
  for(let i=0;i<4;i++){
    const own=await contexts[i+1].newPage();watch(own);await own.goto(links[i],{waitUntil:'networkidle'});await own.getByRole('heading',{name:'Your part of the plan.'}).waitFor();
-   const body=await own.locator('main:visible').innerText();assert(body.includes('Your share is about ₹28,000.'));assert(body.includes(new Intl.NumberFormat('en-IN').format(amounts[i]-28000)+' spare'));
-   assert(body.includes(new Intl.NumberFormat('en-IN').format(amounts[i])+' total.'));const ownHTML=await own.content();
-   for(let j=0;j<4;j++)if(j!==i)for(const value of [String(amounts[j]),new Intl.NumberFormat('en-IN').format(amounts[j]),String(amounts[j]-28000),new Intl.NumberFormat('en-IN').format(amounts[j]-28000)])assert(!ownHTML.includes(value),`Other member's amount leaked to private view: ${value}`);
+   const ownHTML=await own.content();const privateLines=await own.locator('.private-plan').allTextContents();assert.equal(privateLines.length,3);
+   for(const line of privateLines){const values=[...line.matchAll(/₹([\d,]+)/g)].map(m=>Number(m[1].replaceAll(',','')));assert.equal(values[0]+values[1],amounts[i]);assert(values[0]<=amounts[i]);assert.equal(line.includes('own-room premium'),i===0);}
+   for(let j=0;j<4;j++)if(j!==i)for(const value of [String(amounts[j]),new Intl.NumberFormat('en-IN').format(amounts[j])])assert(!ownHTML.includes(value),`Other ceiling leaked: ${value}`);
    await mobile(own,'private plan');console.log(`Member ${i+1} private view: isolated ceiling and spare.`);if(i===0){await screenshot(own,'private-plan');await clickWait(own,'Edit my answer');await own.getByLabel('The most you can spend in total (₹)',{exact:true}).waitFor();assert.equal(await own.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await advanceToReadback(own);}await own.close();
    // Restore publication for later members' views, then repeat the edit guard after all private assertions.
-   if(i===0){const p=await contexts[1].newPage();await p.goto(links[0]);await clickWait(p,'Confirm');await p.getByRole('heading',{name:'Done.',exact:true}).waitFor();await org.reload();await clickWait(org,'Reveal the plan to the group');await org.getByLabel('Group plan link',{exact:true}).waitFor();await p.close();}
+   if(i===0){const p=await contexts[1].newPage();await p.goto(links[0]);await clickWait(p,'Confirm');await p.getByRole('heading',{name:/^(Done\.|Your part of the plan\.)$/,exact:true}).waitFor();await org.reload();await clickWait(org,'Reveal the plan to the group');await org.getByLabel('Group plan link',{exact:true}).waitFor();await p.close();}
  }
  const edit=await contexts[2].newPage();await edit.goto(links[1]);await clickWait(edit,'Edit my answer');await edit.getByLabel('The most you can spend in total (₹)',{exact:true}).waitFor();
  await group.reload({waitUntil:'networkidle'});await group.getByText('Plan updating — someone changed their answer.',{exact:true}).waitFor();assert.equal(await group.locator('.group-maximum').count(),0);assert.equal(await group.locator('.option-card').count(),0);await screenshot(group,'group-updating');

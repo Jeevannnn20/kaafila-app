@@ -226,3 +226,20 @@ it('keeps catalog tables and aggregate RPC deny-all for browser roles; URL upser
  }finally{await db.exec('RESET ROLE');}
  await db.query('delete from public.destinations where id=$1',[destination.id]);
 });
+
+it('catalog plans deny browser access, reject stale revisions, cache saves and isolate private shares',async()=>{
+ const t=await ready();
+ const d=(await db.query<{id:string}>("insert into public.destinations(name,country,source,checked_on) values('Plan test','India','sample',current_date) returning id")).rows[0];
+ const command=async(action:string,args:Record<string,unknown>)=>(await db.query<{result:Record<string,unknown>}>('select public.kaafila_plan_command($1,$2::jsonb) result',[action,JSON.stringify(args)])).rows[0].result;
+ const snapshot=await command('snapshot',{trip_id:t.trip_id});
+ const candidate={destination_id:d.id,per_person_base_inr:11000,explanation_codes:['fits_all_budgets'],pricing:{accommodation:1000,common:10000},summary:{destination:'Plan test'},items:[{day:1,slot:'morning',kind:'note',ref_id:null,est_cost_inr:0,text:'limited data — explore locally'}]};
+ const args={trip_id:t.trip_id,revision:snapshot.revision,inputs_hash:'test-hash',plans:[candidate]};
+ expect(await command('save',args)).toEqual({cached:false});expect(await command('save',args)).toEqual({cached:true});
+ const shared=await command('shared',{invite_code:t.invite});expect(JSON.stringify(shared)).not.toMatch(/ceiling|pricing|accommodation|45000|55000|65000/);
+ const own=await command('private',{member_token:t.members[0].member_token});expect(JSON.stringify(own)).toContain('"spare":34000');
+ await api.editPrivate(t.members[0].member_token,privateInput(35000));
+ expect((await command('shared',{invite_code:t.invite})).plans).toEqual([]);await expect(command('save',args)).rejects.toThrow('StalePlan');
+ for(const role of ['anon','authenticated']){await db.exec(`set role ${role}`);try{for(const table of ['plans','plan_items'])await expect(db.query(`select * from public.${table}`)).rejects.toThrow(/permission denied/);await expect(command('shared',{invite_code:t.invite})).rejects.toThrow(/permission denied/);}finally{await db.exec('reset role');}}
+ expect((await db.query<{payload:unknown}>("select payload from public.events where type like 'plans_%'")).rows.every(r=>JSON.stringify(r.payload)==='{}')).toBe(true);
+ await db.query('delete from public.trips where id=$1',[t.trip_id]);await db.query('delete from public.destinations where id=$1',[d.id]);
+});

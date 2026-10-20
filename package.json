@@ -19,7 +19,8 @@
     "ingest:mindcase": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/ingest/mindcase-stays.ts",
     "ingest:places": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/ingest/google-places.ts",
     "ingest:tags": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/ingest/tag-reviews.ts",
-    "test:catalog": "node --env-file=.env.local scripts/qa/catalog.mjs"
+    "test:catalog": "node --env-file=.env.local scripts/qa/catalog.mjs",
+    "check:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/check-plans.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",
@@ -27,7 +28,8 @@
     "posthog-js": "1.438.12",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "server-only": "0.0.1"
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
@@ -37,6 +39,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
+    "fast-check": "4.10.2",
     "playwright": "1.64.1",
     "supabase": "2.121.0",
     "tailwindcss": "^4",

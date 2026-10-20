@@ -1,6 +1,6 @@
 # Kaafila MVP
 
-Kaafila collects each traveller’s budget and deal-breakers privately, reads the answer back for confirmation, and reveals a shared plan only after every active member confirms. The organiser sees names and progress, never budgets or preferences. The published group page shows the unattributed minimum ceiling and up to three fitting sample options. Each traveller sees only their own ceiling, share and spare.
+Kaafila collects each traveller’s budget and deal-breakers privately, reads the answer back for confirmation, and reveals a shared plan only after every active member confirms. The organiser sees names and progress, never budgets or preferences. The group page shows up to three fitting catalog plans after READY, without exposing any ceiling. Each traveller privately sees only their own answer, actual share and spare.
 
 ## Setup
 
@@ -45,16 +45,16 @@ The seed upserts six Goa and six Da Nang options with fixed IDs. Notes explicitl
 | `/new` | Create a trip with at least three different names |
 | `/o/[organiser_token]` | Organiser bearer link: names/statuses, counts, invite and reveal controls only |
 | `/j/[invite_code]` | Shared name picker; never embeds member tokens |
-| `/g/[invite_code]` | Shared progress before publication; unattributed group ceiling and fitting options after publication |
-| `/m/[member_token]` | Private bearer link: own intake, read-back, confirmation and published share/spare |
+| `/g/[invite_code]` | Shared progress during intake; up to three full plans after READY, without ceilings |
+| `/m/[member_token]` | Private bearer link: own intake, read-back, confirmation and per-plan share/spare |
 
 Shared surfaces are cream; private surfaces are maroon with an “only you” pill. Fonts and tokens come from `design/` (Great Rewiring kit).
 
-Reveal rechecks readiness inside the database transaction; hiding/disabling a button is not the security boundary. All active members must confirm and meet `min_responders`. The plan uses the minimum ceiling, excludes every member’s blocked tags, and sorts fitting options by price descending. Only the published group projection exposes the unattributed minimum; no shared projection contains attributed inputs, private notes or blocked-tag lists. The organiser never receives any monetary aggregate.
+Reveal rechecks readiness inside the database transaction; hiding/disabling a button is not the security boundary. All active members must confirm and meet `min_responders`. The deterministic catalog engine excludes every member’s blocked tags and checks every actual share against that person’s ceiling. No shared projection contains ceilings, attributed inputs, private notes or blocked-tag lists. The organiser never receives any monetary aggregate.
 
 A read-back confirmation includes its version. Stale confirmations fail. Editing an answer reopens the trip, removes the public plan, and requires explicit reconfirmation and another reveal. A type-only `publish` audit event distinguishes “Plan updating” from initial intake. Events enforce an empty payload in SQL, so amounts and preferences cannot be recorded in payloads. Successful commands are audited; failed transactions roll back.
 
-Private spare equals that member’s ceiling minus the highest-ranked fitting option price. When no option fits, share falls back to the group maximum and is labelled an estimate. A share exceeding the member’s ceiling throws. Plans are computed from current option data, not booked or stored as immutable snapshots.
+Private spare equals that member’s ceiling minus their actual share for each plan, including an own-room premium only when requested. NoFit shows generic alternatives without private amounts. A share exceeding the member’s ceiling throws. Catalog plan summaries and itinerary items are stored with input revisions; they are estimates, not bookings. Legacy foundation computePlan/getGroupPlan functions remain server-only for compatibility and tests; their minimum-ceiling projection is not used by the UI.
 
 The first name selection claims the private URL and sets an HttpOnly, SameSite cookie. A different invite holder cannot reissue a claimed link. Keep the original private URL secret; it remains a bearer credential. All pages send `Referrer-Policy: no-referrer`.
 
@@ -103,7 +103,7 @@ npm run cleanup:test-data
 
 - No automated WhatsApp nudges; copy/share controls open WhatsApp or the clipboard.
 - Join is self-selection and lets someone pick an unclaimed name. It is not identity verification.
-- Typed input only: no voice or AI yet.
+- Typed intake only: no voice intake. Gemini drafts grounded itinerary slots only; the deterministic engine makes all cost and privacy decisions.
 - Option prices are sample data, without live availability or bookings.
 - No payments, persistent chosen-plan snapshot or booking checkout.
 - Organiser/group/confirmed-member views refresh every ten seconds.
@@ -116,7 +116,7 @@ Trip setup adds origin city, a date window, trip length in nights and fixed/shor
 
 `available_dates` is a flat Postgres `date[]` containing start/end pairs. The server and UI use `{start,end}` objects. The end date is the day a traveller can return: three nights require at least three days between start and end. Multiple ranges are allowed. Native calendar inputs enforce the trip window, with the same bounds and minimum length checked in SQL. Existing trips without a window/length retain their earlier budget-only confirmation rules.
 
-`src/lib/engine/preferences.ts` contains pure, server-only functions. `getGroupProfile(trip_id)` in the server layer loads a snapshot only when all active members are confirmed and the responder minimum is met. The profile contains aggregate date windows, minimum ceiling, a normalised interest vector, median pace, room counts and dietary constraints. It is not passed into organiser or group page props. The original group maximum remains the sole public budget aggregate.
+`src/lib/engine/preferences.ts` contains pure, server-only functions. `getGroupProfile(trip_id)` in the server layer loads a snapshot only when all active members are confirmed and the responder minimum is met. The profile contains aggregate date windows, minimum ceiling, a normalised interest vector, median pace, room counts and dietary constraints. It is not passed into organiser or group page props. The group ceiling remains server-only; only computed plan prices reach the shared page.
 
 Date overlap finds windows that fit the requested number of nights for everyone, or the highest possible attendance when no universal overlap exists. Windows can contain several valid departure dates. `privateDateConflicts` receives only the authenticated traveller’s availability and returns only their own date-fit flags. No list of excluded members is exposed. Date alternatives do not publish automatically or weaken the existing confirmation/reveal rules.
 
@@ -168,7 +168,7 @@ Google's [Places policies](https://developers.google.com/maps/documentation/plac
 
 ### Optional review tags
 
-`ingest:tags` skips gracefully, with no provider call or DB write, when `GEMINI_API_KEY` is absent. When enabled, also set `CATALOG_TAG_MODEL` to an available Gemini model. It reads reviews only in process memory from Mindcase exports, removes structured host/reviewer names and obvious emails, phone numbers and links, requests structured JSON, validates the five permitted tags (`good_for_groups`, `nightlife_nearby`, `quiet`, `walkable`, `dorm_style`) and stores only merged tags. Reviews and model text are never stored or printed. Free-text redaction cannot guarantee removal of every possible identity; use appropriately licensed, de-identified exports. Tagging does not change a listing's checked date. Gemini and Google keys are offline-only environment variables and must not use `NEXT_PUBLIC_`.
+`ingest:tags` skips gracefully, with no provider call or DB write, when `GEMINI_API_KEY` is absent. When enabled, also set `CATALOG_TAG_MODEL` to an available Gemini model. It reads reviews only in process memory from Mindcase exports, removes structured host/reviewer names and obvious emails, phone numbers and links, requests structured JSON, validates the five permitted tags (`good_for_groups`, `nightlife_nearby`, `quiet`, `walkable`, `dorm_style`) and stores only merged tags. Reviews and model text are never stored or printed. Free-text redaction cannot guarantee removal of every possible identity; use appropriately licensed, de-identified exports. Tagging does not change a listing's checked date. Provider keys are server-only and must not use `NEXT_PUBLIC_`. Google Places remains offline ingestion only; M3 also uses Gemini for the live grounded itinerary composer.
 
 ### Admin catalog
 
@@ -179,3 +179,15 @@ The page shows counts per destination, oldest/newest imported checked dates and 
 Tests cover personal-field stripping, URL canonicalisation/de-duplication, foreign-currency rejection, seed coverage and CSV completeness, fake/live POI separation, tag redaction and validation, no-key skipping, real table/RPC browser-role denial, SQL upsert idempotence, and admin HTTP 401/rendering behaviour.
 
 With the app running and fixture imports loaded, run `npm run test:catalog` for HTTP 401 checks plus the authenticated 390px dashboard/counts check. The script reads the admin token from `.env.local` without printing it.
+
+## M3: deterministic catalog plans
+
+The last current-version confirmation generates up to three candidates on the server. Shared `/g` pages show candidate prices as soon as the trip is READY. They no longer expose the group ceiling. Organiser pages retain status-only access. Each private page shows only that person's actual share, spare and, if requested, own-room premium.
+
+The engine uses common availability, the destination mode, interest/season/cost/travel scoring, tagged exclusions and actual catalog capacity. A listing is one inventory unit; repeated hotel rooms are not invented. Sharing uses at most two people per room. An own-room traveller has a private room. Accommodation weights are one for sharing and two for own-room: total stay cost divided by total weights is the base; only own-room travellers pay an extra base accommodation weight. Rounded whole-rupee shares cover the total. The selected origin transport band's midpoint is used once (seed bands are one-way estimates), plus daily spending × nights. Pace changes daily spending from 0.8× at 1 to 1.2× at 5. Every individual share must pass its own ceiling, both in the pure engine and again at the database transaction boundary.
+
+Gemini only composes itinerary slots from allowlisted destination/date/aggregate preferences and retrieved POIs. `GEMINI_API_KEY` is server-only; optional `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. There are at most two attempts bounded to 10 seconds total per destination, in parallel across destinations. Missing keys, errors or invalid/ungrounded output use a deterministic template. Candidate stay alternatives for the same destination/date reuse one composition. Captions and POI references are validated; missing POIs produce “limited data — explore locally”. Activity costs are unknown and included in the engine's daily allowance: item estimate `0` is not a free-admission claim. A stay spans nights plus a departure day in the itinerary.
+
+Plans and items use deny-all RLS and server-role grants. A keyed input hash and database revision guard idempotent generation; edits invalidate candidates and stale in-flight saves fail. Audit payloads remain empty. Catalog changes also invalidate the revision; regeneration happens at the next confirmation action. No runtime ingestion, booking, voting or live availability is implemented. Catalog prices remain sample/curated estimates requiring verification.
+
+M3 checks: `npm run check:plans` exercises a READY four-person Goa trip against the linked DB, enforces the 20-second generation limit, checks private shares and idempotency, and deletes its synthetic trip. `npm run test:ui` checks all four private pages plus READY/shared plans and edit invalidation.

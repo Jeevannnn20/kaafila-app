@@ -22,3 +22,10 @@ h1[tabindex="-1"]:focus{outline:none}
 
 /* Private intake: one question per step, with clear keyboard and touch controls. */
 .progress-dots{display:flex;gap:12px;list-style:none;padding:0;margin:0 0 12px}.progress-dots li>span:first-child{display:block;width:12px;height:12px;border:1px solid currentColor;border-radius:50%;opacity:.5}.progress-dots li>span.active{background:currentColor;opacity:1}.progress-dots li>span.complete{opacity:1;border-width:3px}.range-labels{display:flex;justify-content:space-between;font-size:14px}.private input[type=range]{accent-color:#f9efd9;padding-inline:0;min-height:52px}.choice-stack{display:grid;gap:12px}.radio-choice{display:flex;align-items:center;gap:16px;min-height:60px;border:1px solid var(--rule);padding:12px 14px;cursor:pointer}.radio-choice input{width:24px;min-width:24px;height:48px;min-height:48px;accent-color:#f9efd9;margin:0}.preference-summary dt{font-size:14px;font-weight:700;opacity:.75;margin-top:24px}.preference-summary dd{margin:8px 0 0;overflow-wrap:anywhere;font-size:20px}.preference-summary dd p{margin-bottom:8px}.done-view>.text-button{display:flex;margin-top:16px}
+.option-card details { margin-top: 1rem; }
+.option-card summary { min-height:48px; padding-block:12px; cursor:pointer; }
+.option-card dd { margin:0 0 12px; overflow-wrap:anywhere; }
+.option-card dt { text-transform:capitalize; font-weight:bold; }
+.option-card ul { padding-inline-start:20px; }
+.option-card li { margin-bottom:12px; }
+.option-card summary:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
