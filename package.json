@@ -13,7 +13,8 @@
     "seed:options": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/seed-options.ts",
     "check:foundation": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/check-foundation.ts",
     "test:ui": "node scripts/qa/phase3.mjs",
-    "cleanup:test-data": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/cleanup-test-data.ts"
+    "cleanup:test-data": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/cleanup-test-data.ts",
+    "check:preferences": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/check-preferences.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",

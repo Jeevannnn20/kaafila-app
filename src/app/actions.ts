@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createTrip, submitPrivate, editPrivate, confirmPrivate, publish } from '@/lib/server/data';
 import { InvalidLink, memberLinkForInvite, memberScreen, checkToken } from '@/lib/server/screens';
-import { combineIdealDay, dealBreakers, validBudget } from '@/lib/shared/intake';
+import { dealBreakers, validBudget } from '@/lib/shared/intake';
+import { interests, validRanges } from '@/lib/shared/preferences';
+import type { DateRange, Interest, RoomPreference, FoodPreference } from '@/lib/shared/preferences';
 export interface ActionResult { error?: string; url?: string; version?: number }
 const message = (error: unknown) => error instanceof InvalidLink ? 'This private link is no longer available.' :
   error instanceof Error && error.message === 'StaleConfirmation' ? 'Your answer changed in another tab. Reload and check the latest read-back before confirming.' :
@@ -16,12 +18,19 @@ export async function createTripAction(form: FormData): Promise<ActionResult> {
   const names = form.getAll('memberName').map(value => String(value).trim());
   const start_date = String(form.get('start_date') || '') || undefined;
   const end_date = String(form.get('end_date') || '') || undefined;
-  if (!name || !['Goa', 'Da Nang', 'Other'].includes(choice) || !destination || names.length < 3 || names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== names.length) {
+  const mode = String(form.get('destination_mode') || 'fixed');
+  const shortlist = String(form.get('destination_shortlist') || '').split(',').map(s => s.trim()).filter(Boolean);
+  const origin = String(form.get('origin_city') || '').trim();
+  const windowStart = String(form.get('date_window_start') || '');
+  const windowEnd = String(form.get('date_window_end') || '');
+  const nights = Number(form.get('trip_length_nights'));
+  if (!origin || !windowStart || !windowEnd || !Number.isInteger(nights) || nights<1 || !['fixed','shortlist','open'].includes(mode) || (mode==='shortlist' && !shortlist.length)) return { error: 'Add your origin, a date window, trip length and destination choice.' };
+  if (!name || (mode==='fixed' && (!['Goa', 'Da Nang', 'Other'].includes(choice) || !destination)) || names.length < 3 || names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== names.length) {
     return { error: 'Add a trip name, destination and at least three different names, including yourself.' };
   }
   if (start_date && end_date && end_date < start_date) return { error: 'The end date must be on or after the start date.' };
   try {
-    const trip = await createTrip({ name, destination, dates: { start_date, end_date }, memberNames: names });
+    const trip = await createTrip({ name, destination, dates: { start_date, end_date }, memberNames: names, origin_city: origin, date_window_start: windowStart, date_window_end: windowEnd, trip_length_nights: nights, destination_mode: mode as 'fixed' | 'shortlist' | 'open', destination_shortlist: shortlist });
     return { url: new URL(trip.organiser_link).pathname };
   } catch { return { error: 'We couldn’t create the trip. Check the dates and try again.' }; }
 }
@@ -43,9 +52,10 @@ export async function submitAnswerAction(token: string, form: FormData): Promise
   if (!validBudget(amount)) return { error: 'Enter a whole-rupee total of at least ₹1,000.' };
   if (tags.some(tag => !dealBreakers.some(option => option.tag === tag))) return { error: 'Choose deal-breakers from the available options.' };
   try {
-    await memberScreen(token);
-    const result = await submitPrivate(token, { ceiling_inr: amount, deal_breakers: [...new Set(tags)],
-      ideal_day: combineIdealDay(String(form.get('idealDay') || ''), String(form.get('anythingElse') || '')) });
+    const own = await memberScreen(token);
+    const preference = preferenceForm(form);
+    if (!validRanges(preference.available_dates, own.window) || (own.window.nights && !preference.available_dates.length)) return { error: 'Choose dates inside the trip window, long enough for this trip.' };
+    const result = await submitPrivate(token, { ceiling_inr: amount, deal_breakers: [...new Set(tags)], ...preference });
     revalidatePath(`/m/${token}`);
     return { version: result.version };
   } catch (error) { return { error: message(error) }; }
@@ -63,10 +73,26 @@ export async function editAnswerAction(token: string): Promise<ActionResult> {
     revalidatePath(`/m/${token}`); return { version: result.version };
   } catch (error) { return { error: message(error) }; }
 }
-export async function deferAnswerAction(token: string): Promise<ActionResult> {
+function preferenceForm(form: FormData) {
+  const starts = form.getAll('available_start').map(String), ends = form.getAll('available_end').map(String);
+  if (starts.length !== ends.length) throw new Error('InvalidInput');
+  const available_dates: DateRange[] = starts.map((start,i) => ({ start, end: ends[i] }));
+  const selected = form.getAll('interest').map(String);
+  const pace = Number(form.get('pace'));
+  const room = String(form.get('room_pref')), food = String(form.get('food_pref'));
+  if (selected.length>4 || new Set(selected).size !== selected.length || selected.some(i => !interests.includes(i as Interest)) ||
+    !Number.isInteger(pace) || pace<1 || pace>5 || !['share_ok','own_room'].includes(room) || !['veg','jain','non_veg','no_pref'].includes(food)) throw new Error('InvalidInput');
+  return { available_dates, interests: selected as Interest[], pace, room_pref: room as RoomPreference, food_pref: food as FoodPreference,
+    ideal_day: String(form.get('idealDay') || '').trim() || null, notes: String(form.get('anythingElse') || '').trim() || null };
+}
+export async function deferAnswerAction(token: string, form?: FormData): Promise<ActionResult> {
   try {
     const own = await memberScreen(token);
-    await submitPrivate(token, { ceiling_inr: null, deal_breakers: own.input?.deal_breakers || [], ideal_day: own.input?.ideal_day || null, deferred: true });
+    const input = form ? preferenceForm(form) : own.input;
+    const amount = form ? Number(form.get('budget')) : own.input?.ceiling_inr;
+    if (input?.available_dates && !validRanges(input.available_dates, own.window)) return { error: 'Check the dates before saving.' };
+    await submitPrivate(token, { ...input, ceiling_inr: amount && validBudget(amount) ? amount : null,
+      deal_breakers: form ? form.getAll('deal_breaker').map(String) : own.input?.deal_breakers || [], ideal_day: input?.ideal_day || null, deferred: true });
     revalidatePath(`/m/${token}`); return {};
   } catch (error) { return { error: message(error) }; }
 }

@@ -1,6 +1,8 @@
 import 'server-only';
 import { createCommandStore, createServerClient } from './supabase';
-import { getMemberByToken, getOrganiserStatus, getPrivateView, joinByInvite } from './data';
+import { getMemberByToken, getOrganiserStatus, getPrivateView, getGroupProfile, joinByInvite } from './data';
+import { datePairs } from '../shared/preferences';
+import { privateDateConflicts } from '../engine/preferences';
 import type { GroupPlan, MemberStatus, PrivateInput, TripStatus } from './types';
 export class InvalidLink extends Error { constructor() { super('InvalidLink'); } }
 export function checkToken(token: string) { if (!/^[A-Za-z0-9_-]{32}$/.test(token)) throw new InvalidLink(); }
@@ -43,10 +45,10 @@ export async function memberScreen(token: string) {
   }
   if (member.status === 'DROPPED') throw new InvalidLink();
   const { data: input, error } = await createServerClient().from('private_inputs')
-    .select('ceiling_inr,deal_breakers,ideal_day,version').eq('member_id', member.id).maybeSingle();
+    .select('ceiling_inr,deal_breakers,ideal_day,version,available_dates,interests,pace,room_pref,food_pref,notes').eq('member_id', member.id).maybeSingle();
   failure(error);
   const client = createServerClient();
-  const { data: trip, error: tripError } = await client.from('trips').select('status,invite_code').eq('id', member.trip_id).single();
+  const { data: trip, error: tripError } = await client.from('trips').select('status,invite_code,date_window_start,date_window_end,trip_length_nights').eq('id', member.trip_id).single();
   failure(tripError);
   let privateView = null; let hasOptions = false;
   if (trip?.status === 'PUBLISHED' && member.status === 'CONFIRMED') {
@@ -58,7 +60,14 @@ export async function memberScreen(token: string) {
       else hasOptions = Boolean(group.options?.length);
     } catch (error) { if (!(error instanceof Error && error.message === 'NotReady')) throw error; }
   }
-  return { name: member.display_name, status: member.status, input: input as OwnAnswer | null, privateView, hasOptions };
+  const answer = input ? { ...input, available_dates: datePairs(input.available_dates || []) } as OwnAnswer : null;
+  let dateConflicts: ReturnType<typeof privateDateConflicts> = [];
+  if (member.status === 'CONFIRMED' && trip?.trip_length_nights && trip.status !== 'INTAKE') {
+    try { const profile = await getGroupProfile(member.trip_id); dateConflicts = privateDateConflicts(profile.dates, answer?.available_dates || [], trip.trip_length_nights); }
+    catch (error) { if (!(error instanceof Error && error.message === 'NotReady')) throw error; }
+  }
+  return { name: member.display_name, status: member.status, input: answer, privateView, hasOptions, dateConflicts,
+    window: { start: trip?.date_window_start as string | null, end: trip?.date_window_end as string | null, nights: trip?.trip_length_nights as number | null } };
 }
 
 export async function groupScreen(code: string): Promise<GroupPlan> {

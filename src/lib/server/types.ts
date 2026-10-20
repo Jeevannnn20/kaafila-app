@@ -1,4 +1,5 @@
 import 'server-only';
+import type { DateRange, Interest, RoomPreference, FoodPreference } from '../shared/preferences.ts';
 export type MemberStatus = 'INVITED' | 'ANSWERED' | 'CONFIRMED' | 'DEFERRED' | 'DROPPED';
 export type TripStatus = 'INTAKE' | 'READY' | 'PUBLISHED';
 export interface MemberSummary { display_name: string; status: MemberStatus }
@@ -7,7 +8,7 @@ export interface OrganiserStatus {
   members: MemberSummary[];
   counts: { total: number; active: number; answered: number; confirmed: number; invited: number; deferred: number; dropped: number };
 }
-export interface PrivateInput { ceiling_inr?: number | null; deal_breakers: string[]; ideal_day: string | null; deferred?: boolean }
+export interface PrivateInput { ceiling_inr?: number | null; deal_breakers: string[]; ideal_day: string | null; deferred?: boolean; available_dates?: DateRange[]; interests?: Interest[]; pace?: number | null; room_pref?: RoomPreference | null; food_pref?: FoodPreference | null; notes?: string | null }
 export interface Option {
   id: string; destination: string; title: string; per_person_inr: number;
   tags: string[]; notes: string | null; checked_on: string;

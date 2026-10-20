@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { setupWindow, intakeSteps, advanceToReadback } from './intake-helpers.mjs';
 
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||(existsSync('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined),headless:true});
 const base=process.env.BASE_URL||'http://localhost:3000';const screenshots=process.env.QA_OUTPUT_DIR||join(tmpdir(),'kaafila-phase3-qa');await fs.mkdir(screenshots,{recursive:true});
@@ -18,7 +19,7 @@ try{
  const orgContext=await context();const org=await orgContext.newPage();watch(org);
  await org.goto(base,{waitUntil:'networkidle'});assert((await org.locator('h1').innerText()).includes('Plan the trip.'));
  await mobile(org,'landing');await screenshot(org,'landing');await org.getByRole('link',{name:'Start a trip'}).click();await org.waitForURL('**/new');
- await mobile(org,'new');await org.getByLabel('Trip name',{exact:true}).fill('[test] Kaafila · four-friend demo');
+ await mobile(org,'new');await org.getByLabel('Trip name',{exact:true}).fill('[test] Kaafila · four-friend demo');await setupWindow(org);
  await org.getByLabel('Your name',{exact:true}).fill('Me');await org.getByLabel('Friend 1',{exact:true}).fill('Friend One');await org.getByLabel('Friend 2',{exact:true}).fill('Friend Two');
  await org.getByRole('button',{name:'+ Add a friend',exact:true}).click();await org.getByLabel('Friend 3',{exact:true}).fill('Friend Three');await screenshot(org,'new');
  await clickWait(org,'Create trip');await org.waitForURL('**/o/*',{timeout:30000});
@@ -38,9 +39,9 @@ try{
   if(i===1){await p.getByRole('button',{name:'I’m fine with whatever the group decides',exact:true}).click();await p.getByRole('heading',{name:'Fair to you. Not just the group.'}).waitFor();await mobile(p,'refusal');await screenshot(p,'refusal');await clickWait(p,'Close for now');await p.getByText('Your answer is still needed.',{exact:false}).waitFor();}
   await p.getByLabel('The most you can spend in total (₹)',{exact:true}).fill(String(amounts[i]));
   assert.equal(await p.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),new Intl.NumberFormat('en-IN').format(amounts[i]));
-  if(i===0){await clickWait(p,'Hostel dorms');await clickWait(p,'Red-eye flights');await p.getByLabel('Anything else?',{exact:false}).fill('Synthetic note — no seafood');await p.getByLabel('Your ideal day',{exact:true}).fill('Synthetic private day — a slow breakfast');await mobile(p,'intake');await screenshot(p,'intake');}
+  await intakeSteps(p,{first:i===0,datesDeferred:i===2,check:i===0?mobile:async()=>{}});if(i===0){await mobile(p,'intake');await screenshot(p,'intake');}
   await clickWait(p,'Check my answer');await p.getByRole('heading',{name:'Here’s what I noted'}).waitFor();
-  if(i===0){await mobile(p,'readback');await screenshot(p,'readback');assert((await p.locator('main:visible').innerText()).includes('No hostel dorms · No red-eye flights'));await clickWait(p,'Edit');await p.getByRole('heading',{name:'What works for you?'}).waitFor();assert.equal(await p.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await clickWait(p,'Check my answer');await p.getByRole('heading',{name:'Here’s what I noted'}).waitFor();}
+  if(i===0){await mobile(p,'readback');await screenshot(p,'readback');assert((await p.locator('main:visible').innerText()).includes('No hostel dorms · No red-eye flights'));for(const ownText of ['2026-12-04','food','culture','4 of 5','My own room','Jain','Synthetic note'])assert((await p.locator('main:visible').innerText()).includes(ownText));await clickWait(p,'Edit');await p.getByRole('heading',{name:'What works for you?'}).waitFor();assert.equal(await p.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await advanceToReadback(p);}
   await clickWait(p,'Confirm');await p.getByRole('heading',{name:'Done.',exact:true}).waitFor();await mobile(p,'confirmed');console.log(`Member ${i+1} confirmed.`);if(i===0){await screenshot(p,'confirmed');await org.waitForFunction(() => [...document.querySelectorAll('.counter')].some(e => e.textContent === '1 of 4 confirmed'), undefined, {timeout:16000});checks++;}
   // Another invite holder must not receive this already-claimed private URL.
   if(i===0){const outsider=await orgContext.newPage();await outsider.goto(invite);await outsider.getByRole('button',{name:'Me',exact:true}).click();await outsider.waitForURL('**/j/*?claimed=1');assert(!(await outsider.content()).includes('45123'));await outsider.close();checks++;}
@@ -49,7 +50,7 @@ try{
  const reveal=org.getByRole('button',{name:'Reveal the plan to the group',exact:true});assert(await reveal.isEnabled());
  await mobile(org,'ready board');await screenshot(org,'board-ready');
  const html=await org.content();for(const amount of amounts){assert(!html.includes(String(amount)),'Ceiling leaked in organiser HTML');assert(!html.includes(new Intl.NumberFormat('en-IN').format(amount)),'Formatted ceiling leaked');}
- for(const privateText of ['Synthetic note','Synthetic private day','ceiling_inr','deal_breakers','Hostel dorms','Red-eye flights'])assert(!html.includes(privateText),`Private field leaked: ${privateText}`);
+ for(const privateText of ['Synthetic note','Synthetic private day','ceiling_inr','deal_breakers','available_dates','interests','room_pref','food_pref','Private M1','2026-12-04','Hostel dorms','Red-eye flights'])assert(!html.includes(privateText),`Private field leaked: ${privateText}`);
  for(const link of links)assert(!joinHTML.includes(link.split('/').pop()),'Member token leaked into join HTML');
 
  await reveal.click();await org.getByLabel('Group plan link',{exact:true}).waitFor();const groupURL=await org.getByLabel('Group plan link',{exact:true}).inputValue();
@@ -57,7 +58,7 @@ try{
  await clickWait(org,'Copy group link');assert.equal(await org.evaluate(()=>navigator.clipboard.readText()),groupURL);
  const sharePlan=await org.getByRole('link',{name:'Share plan on WhatsApp'}).getAttribute('href');assert(new URL(sharePlan).searchParams.get('text')===`The plan for [test] Kaafila · four-friend demo is ready — ${groupURL}`);
  const group=await orgContext.newPage();watch(group);await group.goto(groupURL,{waitUntil:'networkidle'});
- assert.equal(await group.locator('.group-maximum').innerText(),'This group can do up to ₹45,123 per person.');assert.equal(await group.locator('.option-card').count(),3);await mobile(group,'published group');await screenshot(group,'group-published');
+ assert.equal((await group.locator('.group-maximum').innerText()).replace(/\s+/g,' '),'This group can do up to ₹45,123 per person.');assert.equal(await group.locator('.option-card').count(),3);await mobile(group,'published group');await screenshot(group,'group-published');
  const groupText=await group.locator('main:visible').innerText();for(const name of names)assert(!new RegExp('\\b'+name+'\\b').test(groupText),'Member name shown in group plan');
  const groupHTML=await group.content();for(const amount of amounts.slice(1)){assert(!groupHTML.includes(String(amount)));assert(!groupHTML.includes(new Intl.NumberFormat('en-IN').format(amount)));}
  for(const text of ['Hostel dorms','Red-eye flights','deal_breakers','ceiling_inr','Synthetic private day','Synthetic note'])assert(!groupHTML.includes(text),`Private field in group HTML: ${text}`);
@@ -67,7 +68,7 @@ try{
    const body=await own.locator('main:visible').innerText();assert(body.includes('Your share is about ₹28,000.'));assert(body.includes(new Intl.NumberFormat('en-IN').format(amounts[i]-28000)+' spare'));
    assert(body.includes(new Intl.NumberFormat('en-IN').format(amounts[i])+' total.'));const ownHTML=await own.content();
    for(let j=0;j<4;j++)if(j!==i)for(const value of [String(amounts[j]),new Intl.NumberFormat('en-IN').format(amounts[j]),String(amounts[j]-28000),new Intl.NumberFormat('en-IN').format(amounts[j]-28000)])assert(!ownHTML.includes(value),`Other member's amount leaked to private view: ${value}`);
-   await mobile(own,'private plan');console.log(`Member ${i+1} private view: isolated ceiling and spare.`);if(i===0){await screenshot(own,'private-plan');await clickWait(own,'Edit my answer');await own.getByLabel('The most you can spend in total (₹)',{exact:true}).waitFor();assert.equal(await own.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await clickWait(own,'Check my answer');await own.getByRole('heading',{name:'Here’s what I noted'}).waitFor();}await own.close();
+   await mobile(own,'private plan');console.log(`Member ${i+1} private view: isolated ceiling and spare.`);if(i===0){await screenshot(own,'private-plan');await clickWait(own,'Edit my answer');await own.getByLabel('The most you can spend in total (₹)',{exact:true}).waitFor();assert.equal(await own.getByLabel('The most you can spend in total (₹)',{exact:true}).inputValue(),'45,123');await advanceToReadback(own);}await own.close();
    // Restore publication for later members' views, then repeat the edit guard after all private assertions.
    if(i===0){const p=await contexts[1].newPage();await p.goto(links[0]);await clickWait(p,'Confirm');await p.getByRole('heading',{name:'Done.',exact:true}).waitFor();await org.reload();await clickWait(org,'Reveal the plan to the group');await org.getByLabel('Group plan link',{exact:true}).waitFor();await p.close();}
  }

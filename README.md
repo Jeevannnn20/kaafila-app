@@ -68,6 +68,7 @@ npm run lint
 npx tsc --noEmit
 npm run build
 npm run check:foundation
+npm run check:preferences
 # With npm run dev running:
 npm run test:ui
 npm run cleanup:test-data
@@ -107,3 +108,20 @@ npm run cleanup:test-data
 - No payments, persistent chosen-plan snapshot or booking checkout.
 - Organiser/group/confirmed-member views refresh every ten seconds.
 - The existing npm audit reports five high-severity advisories in the ESLint dependency chain. A forced downgrade has not been applied.
+
+
+## Module M1: private preferences
+
+Trip setup adds origin city, a date window, trip length in nights and fixed/shortlist/open destination mode. Private intake uses eight steps: budget, available dates, up to four interests, pace, rooms, food, deal-breakers and notes. Every answer is summarised before explicit confirmation. Budget and date deferrals remain unconfirmed; editing any preference requires reconfirmation.
+
+`available_dates` is a flat Postgres `date[]` containing start/end pairs. The server and UI use `{start,end}` objects. The end date is the day a traveller can return: three nights require at least three days between start and end. Multiple ranges are allowed. Native calendar inputs enforce the trip window, with the same bounds and minimum length checked in SQL. Existing trips without a window/length retain their earlier budget-only confirmation rules.
+
+`src/lib/engine/preferences.ts` contains pure, server-only functions. `getGroupProfile(trip_id)` in the server layer loads a snapshot only when all active members are confirmed and the responder minimum is met. The profile contains aggregate date windows, minimum ceiling, a normalised interest vector, median pace, room counts and dietary constraints. It is not passed into organiser or group page props. The original group maximum remains the sole public budget aggregate.
+
+Date overlap finds windows that fit the requested number of nights for everyone, or the highest possible attendance when no universal overlap exists. Windows can contain several valid departure dates. `privateDateConflicts` receives only the authenticated traveller’s availability and returns only their own date-fit flags. No list of excluded members is exposed. Date alternatives do not publish automatically or weaken the existing confirmation/reveal rules.
+
+Interest weights divide each interest count by total selections (sum is one; all-zero if nobody selects any). Even-sized pace groups use the average of the two middle values. Room counts assume two travellers per shared room; each own-room traveller gets one room, with an odd sharing remainder needing another room. Food constraints are the union of selected diets; `no_pref` adds no constraint. Notes and ideal-day text never enter the profile. The final step has one free-text field; legacy ideal-day answers are folded into it so earlier answers remain editable.
+
+The new migration preserves RLS deny-all, server-only access and empty event payloads. No additional private fields, dates, interests, food/room preferences or notes are added to organiser/group HTML or analytics. Profile reads log only their operation type.
+
+`npm run check:preferences` creates an isolated four-person `[test]` trip on the configured database, computes a GroupProfile including a no-common-overlap case, verifies private conflict flags and empty audit payloads, and deletes only that exact trip in a finally block.

@@ -178,3 +178,32 @@ it('projects only an unattributed published aggregate, hides it during intake an
   await api.publish(t.organiser);
   expect((await group()).group_max_inr).toBe(35123);
 });
+
+it('creates a four-person M1 trip, enforces availability, builds a private-safe profile and never audits preferences', async () => {
+  const t = await api.createTrip({name:'[test] M1 fixture',destination:'Goa',memberNames:['One','Two','Three','Four'],origin_city:'Delhi',date_window_start:'2026-12-01',date_window_end:'2026-12-20',trip_length_nights:3,destination_mode:'fixed'});
+  const members=(await db.query<{member_token:string;id:string}>('select id,member_token from public.members where trip_id=$1 order by display_name',[t.trip_id])).rows;
+  const organiser=t.organiser_link.split('/').pop()!;
+  const answer={...privateInput(45123),available_dates:[{start:'2026-12-04',end:'2026-12-12'}],interests:['culture','food'] as ('culture'|'food')[],pace:2,room_pref:'own_room' as const,food_pref:'jain' as const,notes:'Private M1 sentinel'};
+  expect((await api.submitPrivate(members[0].member_token,{...answer,available_dates:[]})).status).toBe('DEFERRED');
+  await expect(api.confirmPrivate(members[0].member_token)).rejects.toThrow('IllegalTransition');
+  await db.query("update public.members set status='ANSWERED' where id=$1",[members[0].id]);
+  await expect(api.confirmPrivate(members[0].member_token)).rejects.toThrow('NotReady');
+  await expect(api.submitPrivate(members[0].member_token,{...answer,available_dates:[{start:'2026-11-30',end:'2026-12-06'}]})).rejects.toThrow();
+  await expect(api.submitPrivate(members[0].member_token,{...answer,available_dates:[{start:'2026-12-04',end:'2026-12-05'}]})).rejects.toThrow();
+  await expect(api.getGroupProfile(t.trip_id)).rejects.toThrow('NotReady');
+  for(const[i,member]of members.entries()){
+    await api.submitPrivate(member.member_token,{...answer,ceiling_inr:45123+i*10000,pace:i+1,room_pref:i===0?'own_room':'share_ok'});
+    await api.confirmPrivate(member.member_token);
+  }
+  const profile=await api.getGroupProfile(t.trip_id);
+  expect(profile).toMatchObject({groupCeiling:45123,paceTarget:2.5,roomPlan:{totalRooms:3},foodConstraints:['jain'],dates:{everyoneAvailable:true}});
+  const org=JSON.stringify(await api.getOrganiserStatus(organiser));
+  for(const field of ['45123','55123','65123','75123','culture','jain','own_room','Private M1 sentinel','available_dates','interests','food_pref','pace'])expect(org).not.toContain(field);
+  await api.publish(organiser);
+  const group=JSON.stringify(await store.call('getGroupPlan',{invite_code:t.invite_link.split('/').pop()}));
+  for(const field of ['jain','own_room','Private M1 sentinel','available_dates','interests','food_pref'])expect(group).not.toContain(field);
+  expect((await db.query<{payload:unknown}>('select payload from public.events where trip_id=$1',[t.trip_id])).rows.every(e=>JSON.stringify(e.payload)==='{}')).toBe(true);
+  const changed=await api.editPrivate(members[0].member_token,{...answer,notes:'Updated private note'});
+  expect(changed.version).toBeGreaterThan(1);expect(await state(t.trip_id)).toBe('INTAKE');
+  await expect(api.confirmPrivate(members[0].member_token,changed.version-1)).rejects.toThrow('StaleConfirmation');
+});

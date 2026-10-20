@@ -19,5 +19,5 @@ export function splitIdealDay(value: string | null) {
 export function validBudget(value: number) { return Number.isInteger(value) && value >= 1000 && value <= 2147483647; }
 export const statusLabels: Record<string, string> = {
   INVITED: 'Waiting', ANSWERED: 'Answered — needs to confirm', CONFIRMED: 'Confirmed',
-  DEFERRED: 'Skipped the budget', DROPPED: 'No longer joining',
+  DEFERRED: 'Answer deferred', DROPPED: 'No longer joining',
 };
