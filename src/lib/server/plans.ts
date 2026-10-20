@@ -21,9 +21,9 @@ export async function generatePlans(tripID:string) {
  if(snapshot.trip.plan_inputs_hash===hash&&snapshot.trip.plan_revision===snapshot.revision)return {cached:true};
  const members=snapshot.members.map(m=>({...m,available_dates:datePairs(m.available_dates||[])}));
  const result=buildPlans(snapshot.trip,members,snapshot.destinations,snapshot.stays,snapshot.bands);
- const profile=buildGroupProfile(members,snapshot.trip.trip_length_nights);
  const composers=new Map<string,ReturnType<typeof composeItinerary>>();
  const plans=await Promise.all(result.plans.map(async plan=>{
+  const profile=buildGroupProfile(members,snapshot.trip.trip_length_nights);
   const key=`${plan.destination_id}:${plan.dates.start}`;
   if(!composers.has(key))composers.set(key,composeItinerary({destination:plan.destination,dates:plan.dates,nights:plan.nights,paceTarget:profile.paceTarget,interests:Object.entries(profile.interestVector).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([i])=>i),foodConstraints:profile.foodConstraints,pois:snapshot.pois.filter(p=>p.destination_id===plan.destination_id).map(({id,name,category,tags})=>({id,name,category,tags}))}));
   const composition=await composers.get(key)!;

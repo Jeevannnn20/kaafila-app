@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 const poiSchema=z.object({id:z.uuid(),name:z.string().max(200),category:z.string(),tags:z.array(z.string())});
-export const composerInput=z.object({destination:z.string(),dates:z.object({start:z.iso.date(),end:z.iso.date()}),nights:z.number().int().min(1).max(60),paceTarget:z.number().min(1).max(5),interests:z.array(z.string()),foodConstraints:z.array(z.string()),pois:z.array(poiSchema)});
+export const composerInput=z.object({destination:z.string(),dates:z.object({start:z.iso.date(),end:z.iso.date()}),nights:z.number().int().min(1),paceTarget:z.number().min(1).max(5),interests:z.array(z.string()),foodConstraints:z.array(z.string()),pois:z.array(poiSchema)});
 export type ComposerInput=z.infer<typeof composerInput>;
 const slotSchema=z.object({slot:z.enum(['morning','afternoon','evening']),kind:z.enum(['poi','free','travel']),poi_id:z.uuid().nullable(),est_cost_per_person_inr:z.literal(0),text:z.string().max(240)}).strict();
 export const itinerarySchema=z.object({days:z.array(z.object({day:z.number().int().positive(),slots:z.array(slotSchema).length(3)}).strict())}).strict();

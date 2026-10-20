@@ -50,6 +50,9 @@ describe('grounded composer',()=>{
   const request=JSON.stringify(composerRequest({...input,display_name:'Secret Traveller',ceiling_inr:45123,pois:[{...input.pois[0],reviewer:'Hidden'}]} as unknown as ComposerInput));
   expect(request).not.toMatch(/Secret Traveller|45123|ceiling_inr|display_name|Hidden/);
  });
+ it('accepts longer trips allowed by the existing trip schema',async()=>{
+  const result=await composeItinerary({...input,nights:61,dates:{start:'2026-12-04',end:'2027-02-03'}},{key:''});expect(result.itinerary.days).toHaveLength(62);
+ });
  it('fallback only references retrieved POIs and labels missing data',async()=>{
   const result=await composeItinerary(input,{key:''});expect(result.source).toBe('template');validateItinerary(result.itinerary,input);expect(JSON.stringify(result)).toContain('limited data — explore locally');
  });
