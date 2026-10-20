@@ -207,3 +207,22 @@ it('creates a four-person M1 trip, enforces availability, builds a private-safe 
   expect(changed.version).toBeGreaterThan(1);expect(await state(t.trip_id)).toBe('INTAKE');
   await expect(api.confirmPrivate(members[0].member_token,changed.version-1)).rejects.toThrow('StaleConfirmation');
 });
+
+it('keeps catalog tables and aggregate RPC deny-all for browser roles; URL upserts remain idempotent',async()=>{
+ const destination=(await db.query<{id:string}>("insert into public.destinations(name,country,source,checked_on,notes) values ('Catalog test destination','India','curated',current_date,'verify') returning id")).rows[0];
+ for(const role of ['anon','authenticated']){
+  await db.exec(`SET ROLE ${role}`);
+  try{for(const table of ['destinations','stays','pois','transport_bands'])await expect(db.query(`select * from public.${table}`)).rejects.toThrow(/permission denied/);
+   await expect(db.query('select public.kaafila_catalog_overview()')).rejects.toThrow(/permission denied/);
+  }finally{await db.exec('RESET ROLE');}
+ }
+ expect((await db.query("select * from pg_policies where tablename in ('destinations','stays','pois','transport_bands')")).rows).toHaveLength(0);
+ const insert="insert into public.stays(destination_id,name,kind,price_per_night_inr,sleeps,rooms,url,source,checked_on) values ($1,'Sample Catalog Stay','hotel',$2,2,1,'https://example.invalid/catalog-test','sample',current_date) on conflict(url) do update set price_per_night_inr=EXCLUDED.price_per_night_inr";
+ await db.query(insert,[destination.id,2000]);await db.query(insert,[destination.id,2500]);
+ expect((await db.query('select * from public.stays where destination_id=$1',[destination.id])).rows).toHaveLength(1);
+ await db.exec('SET ROLE service_role');
+ try{const overview=(await db.query<{result:{name:string;stays:number;source_mix:Record<string,number>}[]}>('select public.kaafila_catalog_overview() result')).rows[0].result;
+  expect(overview.find(r=>r.name==='Catalog test destination')).toMatchObject({stays:1,source_mix:{curated:1,sample:1}});
+ }finally{await db.exec('RESET ROLE');}
+ await db.query('delete from public.destinations where id=$1',[destination.id]);
+});

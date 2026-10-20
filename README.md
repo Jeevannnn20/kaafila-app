@@ -125,3 +125,57 @@ Interest weights divide each interest count by total selections (sum is one; all
 The new migration preserves RLS deny-all, server-only access and empty event payloads. No additional private fields, dates, interests, food/room preferences or notes are added to organiser/group HTML or analytics. Profile reads log only their operation type.
 
 `npm run check:preferences` creates an isolated four-person `[test]` trip on the configured database, computes a GroupProfile including a no-common-overlap case, verifies private conflict flags and empty audit payloads, and deletes only that exact trip in a finally block.
+
+## Module M2: catalog and offline imports
+
+The catalog has four server-only tables: `destinations`, `stays`, `pois` and `transport_bands`. All have RLS enabled with no anon/authenticated grants or policies. `kaafila_catalog_overview()` is an invoker function callable only by the service role. There are no runtime imports, network calls or background jobs wired from app routes to `scripts/ingest`.
+
+```sh
+npx supabase db push --linked
+npm run seed:destinations
+npm run ingest:mindcase
+npm run ingest:places
+npm run ingest:tags
+```
+
+The seed upserts the twelve requested destinations and 48 transport bands: Delhi, Mumbai, Bengaluru and Jaipur to each destination. Stable IDs make reruns safe. Every seed row is `source=curated`, `notes=verify`. All numbers, seasons and travel durations are illustrative review assumptions, not researched quotes or live availability. Daily costs are per person; transport bands are one-way per-person INR estimates including possible connections. Jaipur-to-Jaipur is a local cab placeholder. Verify every value before planning. The exact seeded values, including IDs, tags, months, sources and dates, are written to `data/seed/catalog-review.csv` on each seed run. Edit the seed source and rerun when approving corrections; the CSV is a review export, not an import endpoint.
+
+### Mindcase stay exports
+
+Put UTF-8 JSON files under `data/raw/mindcase/`. Supported containers: an array, `listings`, `results`, `properties`, `data`, `data.listings` or `data.results`. Rows may be direct objects or wrapped in `listing`. Accepted aliases:
+
+| Catalog field | Export fields |
+|---|---|
+| destination | `destination` or `city`, matching a seeded destination name |
+| name | `name`, `title`, `property_name` |
+| url | `url`, `listing_url`, `property_url` |
+| kind | `kind`, `property_type`, `type`; entire home/rental unit maps to apartment; guesthouse maps to homestay |
+| nightly INR | `price_per_night_inr`, or numeric/amount/value price with explicit `currency=INR`; foreign/unknown currencies are skipped, never guessed |
+| sleeps / rooms | `sleeps`, `accommodates`, `capacity`, `max_guests` / `rooms`, `bedrooms`, `room_count` |
+| rating | `rating`, `rating.value`, or `review_score`; review_score defaults to a ten-point scale, otherwise five; `rating_scale` overrides |
+
+Only allowlisted stay columns and known planning tags survive. Hosts, owners, reviewer identities, reviews, contact details, images and raw JSON are discarded. Listing URL tracking/query parameters and fragments are removed, Airbnb domain variants and Booking language suffixes are canonicalised, and duplicate URLs merge before a database upsert. Last row in sorted file order wins for duplicates. `checked_on` records the import day in Asia/Kolkata, not the age of a provider export or a fresh availability check. The importer reports counts without printing raw rows or provider bodies.
+
+`_sample.json` contains eight deliberately fake Goa listings named “Sample …”, using `example.invalid` URLs. Its source is `sample`; other files use `mindcase`. Real raw exports are ignored by Git and excluded from Vercel uploads. Only the two fake `_sample.json` fixtures are committed. No raw export is copied into `public/` or the database.
+
+### Places
+
+Without `GOOGLE_PLACES_API_KEY`, `ingest:places` loads the six fake Goa POIs from `data/raw/places/_sample.json`, one per food/nightlife/beach/nature/culture/adventure category. Names and place IDs clearly identify them as sample data. These are not actual Google Places results.
+
+With a key, the script queries Places Text Search (New) once per destination/category. `PLACES_PER_CATEGORY` optionally sets the number of results (default five; 1–20). It requests only `places.id`, stores those IDs plus Kaafila's destination/category/source/import-date metadata, and upserts by place ID. Live rows have null name/rating/price/coordinates. It does not cache Google names, ratings, reviews, photos or coordinates. The full POI schema is populated by our fake fixture and remains available for independently licensed data later. Provider errors are reported by HTTP status without logging keys or response bodies. No automatic retries or silent sample fallback hide a configured provider failure.
+
+Google's [Places policies](https://developers.google.com/maps/documentation/places/web-service/policies) restrict prefetching/caching/storage beyond the stated exceptions; [place IDs](https://developers.google.com/maps/documentation/places/web-service/place-id) are exempt. Do not assume names/ratings have a blanket 30-day caching allowance. If future screens display Google content, follow the current Google Maps and third-party attribution requirements, and publish the required Terms of Use and Privacy Policy. Admin source counts do not display Google content. Recheck current terms before expanding the live field mask or persistence.
+
+### Optional review tags
+
+`ingest:tags` skips gracefully, with no provider call or DB write, when `GEMINI_API_KEY` is absent. When enabled, also set `CATALOG_TAG_MODEL` to an available Gemini model. It reads reviews only in process memory from Mindcase exports, removes structured host/reviewer names and obvious emails, phone numbers and links, requests structured JSON, validates the five permitted tags (`good_for_groups`, `nightlife_nearby`, `quiet`, `walkable`, `dorm_style`) and stores only merged tags. Reviews and model text are never stored or printed. Free-text redaction cannot guarantee removal of every possible identity; use appropriately licensed, de-identified exports. Tagging does not change a listing's checked date. Gemini and Google keys are offline-only environment variables and must not use `NEXT_PUBLIC_`.
+
+### Admin catalog
+
+Open `/admin/catalog`. The browser's HTTP login prompt uses username `admin` and password `ADMIN_TOKEN`. A server-generated random token is saved locally in `.env.local`; its value is never printed or committed. Configure this server-only secret in each deployment environment to enable access there. Scripts/tests can instead use an `Authorization: Bearer` header. Tokens in query parameters are not accepted. Missing/wrong/unconfigured tokens return HTTP 401 before any database access; valid access uses constant-time comparison. Responses are private/no-store, noindex, and suppress referrers. Use HTTPS on deployed environments.
+
+The page shows counts per destination, oldest/newest imported checked dates and a four-way source mix (curated/sample/mindcase/places). Source mix counts include the destination row, its stays, POIs and transport bands. No raw exports, reviews, credentials or traveller data appear on this page. The catalog dashboard calls only the database aggregate RPC, never import scripts or provider APIs.
+
+Tests cover personal-field stripping, URL canonicalisation/de-duplication, foreign-currency rejection, seed coverage and CSV completeness, fake/live POI separation, tag redaction and validation, no-key skipping, real table/RPC browser-role denial, SQL upsert idempotence, and admin HTTP 401/rendering behaviour.
+
+With the app running and fixture imports loaded, run `npm run test:catalog` for HTTP 401 checks plus the authenticated 390px dashboard/counts check. The script reads the admin token from `.env.local` without printing it.

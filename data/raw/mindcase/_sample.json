@@ -1,0 +1,257 @@
+{
+  "_notice": "FAKE SAMPLE DATA ONLY \u2014 no real people or listings; export-shape fixture",
+  "listings": [
+    {
+      "destination": "Goa",
+      "name": "Sample Hotel 1",
+      "kind": "hotel",
+      "price_per_night_inr": 2000,
+      "sleeps": 2,
+      "rooms": 1,
+      "rating": 4.05,
+      "tags": [
+        "sample",
+        "hotel"
+      ],
+      "url": "https://example.invalid/goa/sample-1?tracking=fixture",
+      "host": {
+        "name": "Fake Host Private",
+        "email": "host@example.invalid",
+        "phone": "+91 9000000000"
+      },
+      "reviews": [
+        {
+          "reviewer": {
+            "name": "Fake Reviewer Private",
+            "email": "reviewer@example.invalid"
+          },
+          "text": "Our group enjoyed the quiet rooms and walked to cafes."
+        }
+      ],
+      "platform": "Booking.com"
+    },
+    {
+      "listing": {
+        "destination": "Goa",
+        "rating": 4.1,
+        "tags": [
+          "sample",
+          "dorm"
+        ],
+        "url": "https://example.invalid/goa/sample-2?tracking=fixture",
+        "host": {
+          "name": "Fake Host Private",
+          "email": "host@example.invalid",
+          "phone": "+91 9000000000"
+        },
+        "reviews": [
+          {
+            "reviewer": {
+              "name": "Fake Reviewer Private",
+              "email": "reviewer@example.invalid"
+            },
+            "text": "Our group enjoyed the quiet rooms and walked to cafes."
+          }
+        ],
+        "title": "Sample Hostel 2",
+        "property_type": "hostel",
+        "accommodates": 2,
+        "bedrooms": 1,
+        "price_per_night": {
+          "amount": 2500,
+          "currency": "INR"
+        }
+      },
+      "platform": "Airbnb"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Homestay 3",
+      "kind": "homestay",
+      "price_per_night_inr": 3000,
+      "sleeps": 2,
+      "rooms": 1,
+      "rating": 4.15,
+      "tags": [
+        "sample",
+        "group_stay"
+      ],
+      "url": "https://example.invalid/goa/sample-3?tracking=fixture",
+      "host": {
+        "name": "Fake Host Private",
+        "email": "host@example.invalid",
+        "phone": "+91 9000000000"
+      },
+      "reviews": [
+        {
+          "reviewer": {
+            "name": "Fake Reviewer Private",
+            "email": "reviewer@example.invalid"
+          },
+          "text": "Our group enjoyed the quiet rooms and walked to cafes."
+        }
+      ],
+      "platform": "Booking.com"
+    },
+    {
+      "listing": {
+        "destination": "Goa",
+        "rating": 4.2,
+        "tags": [
+          "sample",
+          "group_stay"
+        ],
+        "url": "https://example.invalid/goa/sample-4?tracking=fixture",
+        "host": {
+          "name": "Fake Host Private",
+          "email": "host@example.invalid",
+          "phone": "+91 9000000000"
+        },
+        "reviews": [
+          {
+            "reviewer": {
+              "name": "Fake Reviewer Private",
+              "email": "reviewer@example.invalid"
+            },
+            "text": "Our group enjoyed the quiet rooms and walked to cafes."
+          }
+        ],
+        "title": "Sample Villa 4",
+        "property_type": "villa",
+        "accommodates": 6,
+        "bedrooms": 3,
+        "price_per_night": {
+          "amount": 3500,
+          "currency": "INR"
+        }
+      },
+      "platform": "Airbnb"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Apartment 5",
+      "kind": "apartment",
+      "price_per_night_inr": 4000,
+      "sleeps": 6,
+      "rooms": 3,
+      "rating": 4.25,
+      "tags": [
+        "sample",
+        "group_stay"
+      ],
+      "url": "https://example.invalid/goa/sample-5?tracking=fixture",
+      "host": {
+        "name": "Fake Host Private",
+        "email": "host@example.invalid",
+        "phone": "+91 9000000000"
+      },
+      "reviews": [
+        {
+          "reviewer": {
+            "name": "Fake Reviewer Private",
+            "email": "reviewer@example.invalid"
+          },
+          "text": "Our group enjoyed the quiet rooms and walked to cafes."
+        }
+      ],
+      "platform": "Booking.com"
+    },
+    {
+      "listing": {
+        "destination": "Goa",
+        "rating": 4.3,
+        "tags": [
+          "sample",
+          "hotel"
+        ],
+        "url": "https://example.invalid/goa/sample-6?tracking=fixture",
+        "host": {
+          "name": "Fake Host Private",
+          "email": "host@example.invalid",
+          "phone": "+91 9000000000"
+        },
+        "reviews": [
+          {
+            "reviewer": {
+              "name": "Fake Reviewer Private",
+              "email": "reviewer@example.invalid"
+            },
+            "text": "Our group enjoyed the quiet rooms and walked to cafes."
+          }
+        ],
+        "title": "Sample Hotel 6",
+        "property_type": "hotel",
+        "accommodates": 2,
+        "bedrooms": 1,
+        "price_per_night": {
+          "amount": 4500,
+          "currency": "INR"
+        }
+      },
+      "platform": "Airbnb"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Villa 7",
+      "kind": "villa",
+      "price_per_night_inr": 5000,
+      "sleeps": 6,
+      "rooms": 3,
+      "rating": 4.35,
+      "tags": [
+        "sample",
+        "group_stay"
+      ],
+      "url": "https://example.invalid/goa/sample-7?tracking=fixture",
+      "host": {
+        "name": "Fake Host Private",
+        "email": "host@example.invalid",
+        "phone": "+91 9000000000"
+      },
+      "reviews": [
+        {
+          "reviewer": {
+            "name": "Fake Reviewer Private",
+            "email": "reviewer@example.invalid"
+          },
+          "text": "Our group enjoyed the quiet rooms and walked to cafes."
+        }
+      ],
+      "platform": "Booking.com"
+    },
+    {
+      "listing": {
+        "destination": "Goa",
+        "rating": 4.4,
+        "tags": [
+          "sample",
+          "group_stay"
+        ],
+        "url": "https://example.invalid/goa/sample-8?tracking=fixture",
+        "host": {
+          "name": "Fake Host Private",
+          "email": "host@example.invalid",
+          "phone": "+91 9000000000"
+        },
+        "reviews": [
+          {
+            "reviewer": {
+              "name": "Fake Reviewer Private",
+              "email": "reviewer@example.invalid"
+            },
+            "text": "Our group enjoyed the quiet rooms and walked to cafes."
+          }
+        ],
+        "title": "Sample Apartment 8",
+        "property_type": "apartment",
+        "accommodates": 6,
+        "bedrooms": 3,
+        "price_per_night": {
+          "amount": 5500,
+          "currency": "INR"
+        }
+      },
+      "platform": "Airbnb"
+    }
+  ]
+}

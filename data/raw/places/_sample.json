@@ -1,0 +1,131 @@
+{
+  "_notice": "FAKE SAMPLE DATA ONLY \u2014 invented POIs and approximate fixture coordinates, not Google content",
+  "pois": [
+    {
+      "destination": "Goa",
+      "name": "Sample Food POI",
+      "category": "food",
+      "tags": [
+        "sample",
+        "food"
+      ],
+      "rating": 4.2,
+      "price_level": 0,
+      "lat": 15.4,
+      "lng": 73.8,
+      "place_id": "sample-goa-food",
+      "reviews": [
+        {
+          "author_name": "Fake Reviewer Private",
+          "text": "Must never persist this review."
+        }
+      ],
+      "phone": "not real"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Nightlife POI",
+      "category": "nightlife",
+      "tags": [
+        "sample",
+        "nightlife"
+      ],
+      "rating": 4.2,
+      "price_level": 1,
+      "lat": 15.41,
+      "lng": 73.81,
+      "place_id": "sample-goa-nightlife",
+      "reviews": [
+        {
+          "author_name": "Fake Reviewer Private",
+          "text": "Must never persist this review."
+        }
+      ],
+      "phone": "not real"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Beach POI",
+      "category": "beach",
+      "tags": [
+        "sample",
+        "beach"
+      ],
+      "rating": 4.2,
+      "price_level": 2,
+      "lat": 15.42,
+      "lng": 73.82,
+      "place_id": "sample-goa-beach",
+      "reviews": [
+        {
+          "author_name": "Fake Reviewer Private",
+          "text": "Must never persist this review."
+        }
+      ],
+      "phone": "not real"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Nature POI",
+      "category": "nature",
+      "tags": [
+        "sample",
+        "nature"
+      ],
+      "rating": 4.2,
+      "price_level": 3,
+      "lat": 15.43,
+      "lng": 73.83,
+      "place_id": "sample-goa-nature",
+      "reviews": [
+        {
+          "author_name": "Fake Reviewer Private",
+          "text": "Must never persist this review."
+        }
+      ],
+      "phone": "not real"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Culture POI",
+      "category": "culture",
+      "tags": [
+        "sample",
+        "culture"
+      ],
+      "rating": 4.2,
+      "price_level": 0,
+      "lat": 15.44,
+      "lng": 73.84,
+      "place_id": "sample-goa-culture",
+      "reviews": [
+        {
+          "author_name": "Fake Reviewer Private",
+          "text": "Must never persist this review."
+        }
+      ],
+      "phone": "not real"
+    },
+    {
+      "destination": "Goa",
+      "name": "Sample Adventure POI",
+      "category": "adventure",
+      "tags": [
+        "sample",
+        "adventure"
+      ],
+      "rating": 4.2,
+      "price_level": 1,
+      "lat": 15.450000000000001,
+      "lng": 73.85,
+      "place_id": "sample-goa-adventure",
+      "reviews": [
+        {
+          "author_name": "Fake Reviewer Private",
+          "text": "Must never persist this review."
+        }
+      ],
+      "phone": "not real"
+    }
+  ]
+}
