@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { tripWindowError } from '@/lib/shared/trip-window';
 import { getDestinationNames } from '@/lib/server/catalog';
 import { generatePlans } from '@/lib/server/plans';
 import { createServerClient } from '@/lib/server/supabase';
@@ -31,12 +32,14 @@ export async function createTripAction(form: FormData): Promise<ActionResult> {
   if (!name || (mode==='fixed' && !destination) || names.length < 3 || names.some(n => !n) || new Set(names.map(n => n.toLowerCase())).size !== names.length) {
     return { error: 'Add a trip name, destination and at least three different names, including yourself.' };
   }
+  const windowError=tripWindowError(windowStart,windowEnd,nights);
+  if(windowError)return {error:windowError};
   if (start_date && end_date && end_date < start_date) return { error: 'The end date must be on or after the start date.' };
   try {
     if(mode==='fixed' && choice!=='Other' && !(await getDestinationNames()).includes(choice)) return {error:'Choose a catalog destination or select Other.'};
     const trip = await createTrip({ name, destination, dates: { start_date, end_date }, memberNames: names, origin_city: origin, date_window_start: windowStart, date_window_end: windowEnd, trip_length_nights: nights, destination_mode: mode as 'fixed' | 'shortlist' | 'open', destination_shortlist: shortlist });
     return { url: new URL(trip.organiser_link).pathname };
-  } catch { return { error: 'We couldn’t create the trip. Check the dates and try again.' }; }
+  } catch { return { error: 'We couldn’t save the trip right now. Your details are still here; please try again.' }; }
 }
 export async function chooseMemberAction(code: string, memberID: string) {
   const jar = await cookies(); const cookieName = `kaafila_member_${memberID}`;

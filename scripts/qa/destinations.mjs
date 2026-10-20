@@ -22,6 +22,15 @@ try {
   await page.getByLabel('Trip name',{exact:true}).fill(title);await setupWindow(page);
   await page.getByLabel('Your name',{exact:true}).fill('Synthetic organiser');await page.getByLabel('Friend 1',{exact:true}).fill('Synthetic One');await page.getByLabel('Friend 2',{exact:true}).fill('Synthetic Two');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(!custom){
+   await page.getByLabel('Trip length (nights)',{exact:true}).fill('30');
+   await page.getByRole('button',{name:'Create trip',exact:true}).click();
+   await page.getByText('Your window allows 19 nights, but the trip is 30 nights. Extend the window or shorten the trip.',{exact:true}).waitFor();
+   assert.equal(await page.getByLabel('Trip name',{exact:true}).inputValue(),title);
+   assert.equal(await page.getByLabel('Window starts',{exact:true}).inputValue(),'2026-12-01');
+   assert.equal(await page.getByLabel('Origin city',{exact:true}).inputValue(),'Delhi');
+   await page.getByLabel('Trip length (nights)',{exact:true}).fill('3');
+  }
   await page.getByRole('button',{name:'Create trip',exact:true}).click();await page.waitForURL('**/o/*',{timeout:30000});
   const {data:trips,error:tripError}=await db.from('trips').select('destination').eq('name',title);assert(!tripError);assert(trips.some(t=>t.destination===destination));
  }
