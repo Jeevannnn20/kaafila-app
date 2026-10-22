@@ -21,7 +21,8 @@
     "ingest:tags": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/ingest/tag-reviews.ts",
     "test:catalog": "node --env-file=.env.local scripts/qa/catalog.mjs",
     "check:plans": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/check-plans.ts",
-    "test:destinations": "node --env-file=.env.local scripts/qa/destinations.mjs"
+    "test:destinations": "node --env-file=.env.local scripts/qa/destinations.mjs",
+    "test:plan-cards": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --conditions=react-server --env-file=.env.local scripts/qa/plan-cards.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",

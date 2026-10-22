@@ -46,6 +46,9 @@ describe('deterministic plans',()=>{
 });
 const input:ComposerInput={destination:'Goa',dates:dates[0],nights:3,paceTarget:3,interests:['food'],foodConstraints:['veg'],pois:[{id:destination.id,name:'Sample Food POI',category:'food',tags:['food']}]};
 describe('grounded composer',()=>{
+ it('includes the honest-advice rule in the serialized composer prompt',()=>{
+  expect(JSON.stringify(composerRequest(input))).toContain("prefer free or low-cost options; if a paid add-on isn't clearly worth it for this group, say so and suggest the free alternative; never upsell");
+ });
  it('allowlists the serialized request, stripping names, ceilings and arbitrary nested data',()=>{
   const request=JSON.stringify(composerRequest({...input,display_name:'Secret Traveller',ceiling_inr:45123,pois:[{...input.pois[0],reviewer:'Hidden'}]} as unknown as ComposerInput));
   expect(request).not.toMatch(/Secret Traveller|45123|ceiling_inr|display_name|Hidden/);

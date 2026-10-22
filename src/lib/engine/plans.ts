@@ -1,7 +1,7 @@
 import 'server-only';
 import { buildGroupProfile, type PreferenceMember } from './preferences.ts';
 export interface PlanMember extends PreferenceMember { status: string; deal_breakers: string[] }
-export interface Destination { id:string; name:string; tags:string[]; best_months:number[]; typical_daily_cost_inr:number }
+export interface Destination { id:string; name:string; tags:string[]; best_months:number[]; typical_daily_cost_inr:number; source?:string; checked_on?:string }
 export interface Stay { id:string; destination_id:string; name:string; kind:string; price_per_night_inr:number; sleeps:number; rooms:number; rating:number|null; tags:string[]; source:string; checked_on:string }
 export interface Band { destination_id:string; origin_city:string; mode:string; typical_inr_low:number; typical_inr_high:number; typical_hours:number; source:string; checked_on:string }
 export interface PlanTrip { destination_mode:string; destination:string|null; destination_shortlist:string[]; origin_city:string; trip_length_nights:number; min_responders:number }

@@ -29,3 +29,5 @@ h1[tabindex="-1"]:focus{outline:none}
 .option-card ul { padding-inline-start:20px; }
 .option-card li { margin-bottom:12px; }
 .option-card summary:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
+
+.price-provenance { display:block; margin-block:0.25rem 0.75rem; }
