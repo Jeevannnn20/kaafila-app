@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import {submitReview,advanceReview,reviewCommand,type PrivateVeto} from '@/lib/server/review';
 import { tripWindowError } from '@/lib/shared/trip-window';
 import { getDestinationNames } from '@/lib/server/catalog';
 import { generatePlans } from '@/lib/server/plans';
@@ -123,4 +124,15 @@ export async function publishPlanAction(token: string): Promise<ActionResult> {
   } catch {
     return { error: 'Everyone needs to confirm their current answer before you can reveal the plan. Refresh and try again.' };
   }
+}
+
+function refreshReview(){revalidatePath('/g/[invite_code]','page');revalidatePath('/m/[member_token]','page');revalidatePath('/o/[organiser_token]','page');}
+export async function submitPlanReviewAction(token:string,ranks:string[],vetoes:PrivateVeto[]):Promise<ActionResult>{
+ try{checkToken(token);await submitReview(token,ranks,vetoes);refreshReview();return {};}catch{refreshReview();return {error:'Your review could not be saved. Refresh to check the current options and try again.'};}
+}
+export async function reactToPlanAction(code:string,planID:string,kind:string):Promise<ActionResult>{
+ try{checkToken(code);if(!/^[-a-f0-9]{36}$/i.test(planID)||!['👍','🤔'].includes(kind))throw Error('InvalidReaction');await reviewCommand('react',{invite_code:code,plan_id:planID,kind});revalidatePath(`/g/${code}`);return {};}catch{return {error:'That reaction did not save. Refresh and try again.'};}
+}
+export async function lockNowAction(token:string):Promise<ActionResult>{
+ try{checkToken(token);const client=createServerClient();const{data:trip,error}=await client.from('trips').select('id').eq('organiser_token',token).single();if(error||!trip)throw Error('NotFound');const result=await advanceReview(trip.id,token);refreshReview();if(result.status==='WAITING')return {error:'Wait until everyone ranks, or until 24 hours have passed.'};return {};}catch{refreshReview();return {error:'The current plans cannot be locked yet. Refresh and check the review status.'};}
 }

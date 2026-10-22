@@ -1,7 +1,7 @@
 import 'server-only';
 import type { DateRange, Interest, RoomPreference, FoodPreference } from '../shared/preferences.ts';
 export type MemberStatus = 'INVITED' | 'ANSWERED' | 'CONFIRMED' | 'DEFERRED' | 'DROPPED';
-export type TripStatus = 'INTAKE' | 'READY' | 'PUBLISHED';
+export type TripStatus = 'INTAKE' | 'READY' | 'PUBLISHED' | 'LOCKED';
 export interface MemberSummary { display_name: string; status: MemberStatus }
 export interface MemberRecord extends MemberSummary { id: string; trip_id: string }
 export interface OrganiserStatus {

@@ -6,7 +6,7 @@ export interface Stay { id:string; destination_id:string; name:string; kind:stri
 export interface Band { destination_id:string; origin_city:string; mode:string; typical_inr_low:number; typical_inr_high:number; typical_hours:number; source:string; checked_on:string }
 export interface PlanTrip { destination_mode:string; destination:string|null; destination_shortlist:string[]; origin_city:string; trip_length_nights:number; min_responders:number }
 export interface Pricing { accommodation:number; common:number }
-export interface CandidatePlan { destination_id:string; destination:string; dates:{start:string;end:string}; nights:number; stays:Stay[]; transport:Band; per_person_base_inr:number; explanation_codes:string[]; pricing:Pricing }
+export interface CandidatePlan { destination_id:string; destination:string; dates:{start:string;end:string}; nights:number; stays:Stay[]; transport:Band; per_person_base_inr:number; explanation_codes:string[]; pricing:Pricing;score?:number }
 export type PlanResult = {status:'fit';plans:CandidatePlan[]} | {status:'NoFit';plans:[];suggestions:string[]};
 export const noFitSuggestions = ['Try a cheaper destination.', 'Try fewer nights.', 'Try different dates.', 'Try a different stay type.'];
 const noFit = ():PlanResult => ({status:'NoFit',plans:[],suggestions:noFitSuggestions});
@@ -76,6 +76,6 @@ export function buildPlans(trip:PlanTrip,members:PlanMember[],destinations:Desti
     }
   }
   candidates.sort((a,b)=>b.score-a.score||a.plan.per_person_base_inr-b.plan.per_person_base_inr||a.plan.stays.map(s=>s.id).join().localeCompare(b.plan.stays.map(s=>s.id).join()));
-  const seen=new Set<string>(); const plans=candidates.filter(({plan})=>{const k=plan.stays.map(s=>s.id).sort().join();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3).map(c=>c.plan);
+  const seen=new Set<string>(); const plans=candidates.filter(({plan})=>{const k=plan.stays.map(s=>s.id).sort().join();if(seen.has(k))return false;seen.add(k);return true;}).slice(0,3).map(c=>({...c.plan,score:c.score}));
   return plans.length?{status:'fit',plans}:noFit();
 }

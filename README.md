@@ -191,3 +191,14 @@ Gemini only composes itinerary slots from allowlisted destination/date/aggregate
 Plans and items use deny-all RLS and server-role grants. A keyed input hash and database revision guard idempotent generation; edits invalidate candidates and stale in-flight saves fail. Audit payloads remain empty. Catalog changes also invalidate the revision; regeneration happens at the next confirmation action. No runtime ingestion, booking, voting or live availability is implemented. Catalog prices remain sample/curated estimates requiring verification.
 
 M3 checks: `npm run check:plans` exercises a READY four-person Goa trip against the linked DB, enforces the 20-second generation limit, checks private shares and idempotency, and deletes its synthetic trip. `npm run test:ui` checks all four private pages plus READY/shared plans and edit invalidation.
+
+
+## M4: private review and locking
+
+Each active confirmed traveller submits a complete private ordering of the current plans, with optional private vetoes. The group and organiser receive only the count of completed rankings. A ruled-out plan exposes no reason or member identity. Reasons stay in deny-all tables and are loaded only for their own member token. Reaction tables contain only plan, emoji and aggregate count; reactions do not affect the winner.
+
+The deterministic resolver excludes every vetoed plan and minimises rank sum, then prefers higher minimum remaining private headroom, then higher M3 score, then stable plan ID. Pre-M4 candidates without a saved numeric score retain their original M3 ordering for the score tie-break. A complete set of active rankings locks automatically. The organiser can request an early conclusion only after 24 hours from the current generation; each non-responder contributes the same neutral rank to every plan. The database repeats eligibility and winner checks and rejects stale review versions.
+
+If all plans are vetoed, M3 runs again with those destinations and stays excluded. A fixed destination is not silently replaced: if no allowed catalog option remains, the shared page says “Finding new options” and reports that nothing currently fits. New candidates start a fresh review window. Locked pages show only the selected plan, with its itinerary expanded on the group page. Editing a private answer reopens intake and invalidates the lock, so fresh confirmation and review are required. Collecting money remains a coming-next message.
+
+`GEMINI_API_KEY= npm run test:review` creates disposable synthetic trips, walks all four private rankings on a 390px viewport, checks reaction/count aggregation, veto secrecy, automatic locking and all-vetoed regeneration, then deletes only those trips. Set `BASE_URL` for production smoke testing. Model calls are disabled in this UI test; prompt grounding and the honest-advice rule remain covered by unit tests.

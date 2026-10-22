@@ -7,6 +7,7 @@ import type { DateRange, Interest, RoomPreference, FoodPreference } from '@/lib/
 import type { memberScreen } from '@/lib/server/screens';
 import { track } from '@/lib/client/analytics';
 import { Track } from './analytics';
+import { PrivatePlanReview } from './private-plan-review';
 import { PlanCard } from './plan-card';
 import { AutoRefresh } from './board-controls';
 const titles = ['What works for you?', 'When can you go?', 'What draws you in?', 'What’s your pace?', 'How do you like to stay?', 'What works at the table?', 'What’s a deal-breaker?', 'Anything else?'];
@@ -73,7 +74,7 @@ export function PrivateIntake({ token, own }: { token: string; own: Awaited<Retu
     <button type="button" className="button outline" onClick={() => setDates([...dates,{start:'',end:''}])}>Add another range</button></div>;
   return <div ref={container}><Track event="member_opened"/>
     {view === 'done' ? <section className="done-view"><p className="eyebrow">A little weight off your shoulders</p><span className="done-mark" aria-hidden="true">✓</span><h1 tabIndex={-1}>{own.plans.length ? 'Your part of the plan.' : 'Done.'}</h1>
-      {own.plans.length ? <section aria-label="Your plan shares" className="option-list">{own.plans.map(plan=><div key={plan.id}><PlanCard plan={plan} own={plan.own}/></div>)}<p>Your deal-breakers were respected ✓</p><ul className="plan-tags">{(own.input?.deal_breakers||[]).map(tag=><li key={tag}>{dealBreakers.find(d=>d.tag===tag)?.label||tag}</li>)}</ul></section> : <p className="lede">You’ll see the plan here when everyone’s in.</p>}
+      {own.plans.length ? <section aria-label="Your plan shares" className="option-list">{own.tripStatus==='LOCKED' ? <><h2>Plan locked</h2>{own.plans.map(plan=><PlanCard key={plan.id} plan={plan} own={plan.own}/>)}</> : <PrivatePlanReview key={own.plans.map(p=>p.id).join()} token={token} plans={own.plans} own={own.ownReview}/>}<p>Your deal-breakers were respected ✓</p><ul className="plan-tags">{(own.input?.deal_breakers||[]).map(tag=><li key={tag}>{dealBreakers.find(d=>d.tag===tag)?.label||tag}</li>)}</ul></section> : <p className="lede">{own.findingOptions?'Finding new options.':'You’ll see the plan here when everyone’s in.'}</p>}
       {own.dateConflicts.length>0 && <section aria-label="Your date fit"><h2>Your dates</h2>{own.dateConflicts.map(r => <p key={`${r.start}-${r.end}`}>{r.start} – {r.end}: {r.can_attend ? 'Works for your availability.' : 'These suggested dates don’t work for you. Only you see this flag.'}</p>)}</section>}
       <span className="status-chip" role="status" aria-live="polite">Your answer: Confirmed</span><button className="text-button" disabled={pending} onClick={editAnswer}>Edit my answer</button><AutoRefresh/></section> :
     view === 'readback' ? <section className="readback"><p className="eyebrow">A quick check, just for you</p><h1 tabIndex={-1}>Here’s what I noted</h1><p className="readback-amount">{formatINR(Number(budget))}<span> total</span></p><dl className="readback-details preference-summary">

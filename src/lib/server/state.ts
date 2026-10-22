@@ -10,7 +10,7 @@ export const memberTransitions: Readonly<Record<MemberStatus, readonly MemberSta
   DEFERRED: ['ANSWERED', 'DROPPED'], DROPPED: [],
 };
 export const tripTransitions: Readonly<Record<TripStatus, readonly TripStatus[]>> = {
-  INTAKE: ['READY'], READY: ['INTAKE', 'PUBLISHED'], PUBLISHED: ['INTAKE', 'READY'],
+  INTAKE: ['READY'], READY: ['INTAKE', 'PUBLISHED', 'LOCKED'], PUBLISHED: ['INTAKE', 'READY', 'LOCKED'], LOCKED: ['INTAKE'],
 };
 export function assertMemberTransition(from: MemberStatus, to: MemberStatus): void {
   if (from !== to && !memberTransitions[from].includes(to)) throw new IllegalTransition();

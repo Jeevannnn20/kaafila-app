@@ -1,6 +1,7 @@
 import 'server-only';
 import { createCommandStore, createServerClient } from './supabase';
 import { getMemberByToken, getOrganiserStatus, getGroupProfile, joinByInvite } from './data';
+import { reviewCommand, type OwnReview, type OrganiserReview } from './review';
 import { planCommand, type PlanScreen, type PrivatePlan } from './plans';
 import { datePairs } from '../shared/preferences';
 import { privateDateConflicts } from '../engine/preferences';
@@ -17,7 +18,7 @@ export async function organiserScreen(token: string) {
   return { name: trip.name as string, status: trip.status as TripStatus,
     inviteURL: new URL(`/j/${trip.invite_code}`, process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').href,
     groupURL: new URL(`/g/${trip.invite_code}`, process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').href,
-    members: overview.members, counts: overview.counts };
+    members: overview.members, counts: overview.counts, review: await reviewCommand<OrganiserReview>('organiser',{organiser_token:token}) };
 }
 export async function joinScreen(code: string) {
   checkToken(code); const client = createServerClient();
@@ -51,14 +52,15 @@ export async function memberScreen(token: string) {
   const client = createServerClient();
   const { data: trip, error: tripError } = await client.from('trips').select('status,invite_code,date_window_start,date_window_end,trip_length_nights').eq('id', member.trip_id).single();
   failure(tripError);
-  const plans = member.status === 'CONFIRMED' && trip?.status !== 'INTAKE' ? (await planCommand<Omit<PlanScreen,'plans'> & {plans:PrivatePlan[]}>('private',{member_token:token})).plans : [];
+  const planState = member.status === 'CONFIRMED' && trip?.status !== 'INTAKE' ? (await planCommand<Omit<PlanScreen,'plans'> & {plans:PrivatePlan[]}>('private',{member_token:token})) : null;
+  const plans=planState?.plans||[];
   const answer = input ? { ...input, available_dates: datePairs(input.available_dates || []) } as OwnAnswer : null;
   let dateConflicts: ReturnType<typeof privateDateConflicts> = [];
   if (member.status === 'CONFIRMED' && trip?.trip_length_nights && trip.status !== 'INTAKE') {
     try { const profile = await getGroupProfile(member.trip_id); dateConflicts = privateDateConflicts(profile.dates, answer?.available_dates || [], trip.trip_length_nights); }
     catch (error) { if (!(error instanceof Error && error.message === 'NotReady')) throw error; }
   }
-  return { name: member.display_name, status: member.status, input: answer, dateConflicts, plans,
+  return { name: member.display_name, status: member.status, input: answer, dateConflicts, plans, findingOptions:Boolean(planState?.finding_options), tripStatus: trip?.status as TripStatus, ownReview: member.status==='CONFIRMED' ? await reviewCommand<OwnReview>('own',{member_token:token}) : null,
     window: { start: trip?.date_window_start as string | null, end: trip?.date_window_end as string | null, nights: trip?.trip_length_nights as number | null } };
 }
 

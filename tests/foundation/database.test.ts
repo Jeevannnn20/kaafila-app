@@ -243,3 +243,53 @@ it('catalog plans deny browser access, reject stale revisions, cache saves and i
  expect((await db.query<{payload:unknown}>("select payload from public.events where type like 'plans_%'")).rows.every(r=>JSON.stringify(r.payload)==='{}')).toBe(true);
  await db.query('delete from public.trips where id=$1',[t.trip_id]);await db.query('delete from public.destinations where id=$1',[d.id]);
 });
+
+async function reviewCall<T=Record<string,unknown>>(action:string,args:Record<string,unknown>):Promise<T>{return (await db.query<{result:T}>('select public.kaafila_review_command($1,$2::jsonb) result',[action,JSON.stringify(args)])).rows[0].result;}
+async function planCall<T=Record<string,unknown>>(action:string,args:Record<string,unknown>):Promise<T>{return (await db.query<{result:T}>('select public.kaafila_plan_command($1,$2::jsonb) result',[action,JSON.stringify(args)])).rows[0].result;}
+async function reviewFixture(){
+ const t=await trip(['One','Two','Three','Four']);
+ for(const m of t.members){await api.submitPrivate(m.member_token,privateInput(45000));await api.confirmPrivate(m.member_token);}
+ const d=(await db.query<{id:string}>("insert into public.destinations(name,country,source,checked_on) values($1,'India','sample',current_date) returning id",['Review '+t.trip_id])).rows[0];
+ const snap=await planCall('snapshot',{trip_id:t.trip_id});
+ await planCall('save',{trip_id:t.trip_id,revision:snap.revision,inputs_hash:'review-test',plans:[0,1,2].map(i=>({destination_id:d.id,per_person_base_inr:11000+i*500,score:9-i,explanation_codes:['fits_all_budgets'],pricing:{accommodation:1000+i*500,common:10000},summary:{destination:'Test destination',dates:{start:'2026-12-04',end:'2026-12-07'},stays:[{id:d.id}]},items:[]}))});
+ const plans=(await db.query<{id:string}>('select id from public.plans where trip_id=$1 order by position',[t.trip_id])).rows.map(p=>p.id);
+ return {...t,plans,destination:d.id};
+}
+it('M4 validates complete rankings, keeps reasons private, vetoes a favourite and locks atomically',async()=>{
+ const t=await reviewFixture(),order=[t.plans[2],t.plans[1],t.plans[0]],secret='PRIVATE REASON DO NOT EXPOSE';
+ await expect(reviewCall('submit',{member_token:t.members[0].member_token,ranks:[t.plans[0]],vetoes:[]})).rejects.toThrow('InvalidRanking');
+ for(const [i,m] of t.members.entries())await reviewCall('submit',{member_token:m.member_token,ranks:order,vetoes:i===0?[{plan_id:t.plans[2],reason_code:'other',reason_text:secret}]:[]});
+ const shared=await planCall('shared',{invite_code:t.invite});const json=JSON.stringify(shared);expect(shared.ranked_count).toBe(4);expect(json).not.toMatch(/PRIVATE REASON|reason_code|reason_text|memberId|headroom|score|"ranks"/);
+ for(const m of t.members)expect(json).not.toContain(m.id);
+ expect(JSON.stringify(await reviewCall('own',{member_token:t.members[0].member_token}))).toContain(secret);
+ expect(JSON.stringify(await reviewCall('own',{member_token:t.members[1].member_token}))).not.toContain(secret);
+ const snap=await reviewCall('snapshot',{trip_id:t.trip_id});
+ expect(await reviewCall('apply',{trip_id:t.trip_id,version:snap.version,revision:snap.revision,mode:'lock',winner_id:t.plans[1]})).toEqual({status:'LOCKED'});
+ expect(await state(t.trip_id)).toBe('LOCKED');const locked=await planCall<{plans:{id:string}[]}>('shared',{invite_code:t.invite});expect(locked.plans.map(p=>p.id)).toEqual([t.plans[1]]);
+ await expect(reviewCall('submit',{member_token:t.members[0].member_token,ranks:order,vetoes:[]})).rejects.toThrow('NotReady');
+ await api.editPrivate(t.members[0].member_token,privateInput(35000));expect(await state(t.trip_id)).toBe('INTAKE');expect((await planCall('shared',{invite_code:t.invite})).plans).toEqual([]);
+});
+it('M4 prevents early lock in SQL, including missing/spoofed tokens; 24-hour override preserves actual ranked count',async()=>{
+ const t=await reviewFixture();let snap=await reviewCall('snapshot',{trip_id:t.trip_id});
+ const apply=()=>reviewCall('apply',{trip_id:t.trip_id,version:snap.version,revision:snap.revision,mode:'lock',winner_id:t.plans[0]});
+ await expect(apply()).rejects.toThrow('TooEarly');await expect(reviewCall('apply',{trip_id:t.trip_id,version:snap.version,revision:snap.revision,mode:'lock',winner_id:t.plans[0],organiser_token:t.organiser})).rejects.toThrow('TooEarly');
+ await db.query("update public.trips set review_started_at=now()-interval '24 hours' where id=$1",[t.trip_id]);snap=await reviewCall('snapshot',{trip_id:t.trip_id});
+ await expect(apply()).rejects.toThrow('TooEarly');
+ await reviewCall('apply',{trip_id:t.trip_id,version:snap.version,revision:snap.revision,mode:'lock',winner_id:t.plans[0],organiser_token:t.organiser});
+ expect(await state(t.trip_id)).toBe('LOCKED');expect((await planCall('shared',{invite_code:t.invite})).ranked_count).toBe(0);
+});
+it('M4 invalidates stale lock decisions and all-vetoed candidates, collecting destination/stay exclusions without reasons',async()=>{
+ const t=await reviewFixture(),before=await reviewCall('snapshot',{trip_id:t.trip_id});
+ await reviewCall('submit',{member_token:t.members[0].member_token,ranks:t.plans,vetoes:t.plans.map(plan_id=>({plan_id,reason_code:'other',reason_text:'SECRET VETO REASON'}))});
+ await expect(reviewCall('apply',{trip_id:t.trip_id,version:before.version,revision:before.revision,mode:'regenerate'})).rejects.toThrow('StaleReview');
+ const snap=await reviewCall('snapshot',{trip_id:t.trip_id});await reviewCall('apply',{trip_id:t.trip_id,version:snap.version,revision:snap.revision,mode:'regenerate'});
+ const replacement=await planCall<{trip:{excluded_destination_ids:string[];excluded_stay_ids:string[]}}>('snapshot',{trip_id:t.trip_id});expect(replacement.trip.excluded_destination_ids).toContain(t.destination);expect(replacement.trip.excluded_stay_ids).toContain(t.destination);
+ const shared=await planCall('shared',{invite_code:t.invite});expect(shared.finding_options).toBe(true);expect(shared.plans).toEqual([]);expect(JSON.stringify(shared)).not.toContain('SECRET VETO REASON');
+});
+it('M4 reactions are anonymous aggregates, scoped to the invite, and all new tables/RPCs deny browser roles',async()=>{
+ const t=await reviewFixture();await reviewCall('react',{invite_code:t.invite,plan_id:t.plans[0],kind:'👍'});await reviewCall('react',{invite_code:t.invite,plan_id:t.plans[0],kind:'👍'});
+ const rows=await db.query<{kind:string;count:number}>('select kind,count from public.plan_reactions where plan_id=$1',[t.plans[0]]);expect(rows.rows).toEqual([{kind:'👍',count:2}]);
+ const other=await trip();await expect(reviewCall('react',{invite_code:other.invite,plan_id:t.plans[0],kind:'👍'})).rejects.toThrow();
+ for(const role of ['anon','authenticated']){await db.exec(`set role ${role}`);try{for(const table of ['plan_votes','plan_vetoes','plan_reactions'])await expect(db.query(`select * from public.${table}`)).rejects.toThrow(/permission denied/);await expect(reviewCall('snapshot',{trip_id:t.trip_id})).rejects.toThrow(/permission denied/);}finally{await db.exec('reset role');}}
+ expect((await db.query<{payload:unknown}>("select payload from public.events where type like 'review_%'")).rows.every(r=>JSON.stringify(r.payload)==='{}')).toBe(true);
+});
